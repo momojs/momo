@@ -1,11 +1,8 @@
 import { isNumber } from 'remeda';
-
-declare const safeIntegerBrand: unique symbol;
+import type { Tagged } from 'type-fest';
 
 /** JavaScript 安全整数；通过无边界选项的 `isSafeInteger` 校验后获得。 */
-export type SafeInteger = number & {
-  readonly [safeIntegerBrand]: true;
-};
+export type SafeInteger = Tagged<number, 'SafeInteger'>;
 
 /**
  * 判断目标值是否为指定闭区间内的安全整数，不进行类型转换。

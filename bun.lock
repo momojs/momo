@@ -20,7 +20,7 @@
     },
     "packages/core": {
       "name": "@momots/core",
-      "version": "0.1.1-alpha.0",
+      "version": "0.1.1-alpha.1",
       "devDependencies": {
         "@momots/cli": "workspace:*",
       },
@@ -47,7 +47,7 @@
         "@base-ui/react": "^1.6.0",
         "@hugeicons/core-free-icons": "^4.2.2",
         "@hugeicons/react": "^1.1.9",
-        "@momots/core": ">=0.1.0-alpha.0 <0.2.0",
+        "@momots/core": ">=0.1.0-alpha.0 <0.2.0 || >=0.1.1-alpha.0 <0.2.0",
         "@momots/host": ">=0.1.0-alpha.0 <0.2.0",
         "cn": "^0.4.0",
         "cva": "^1.0.0-beta.8",
@@ -73,7 +73,7 @@
         "@momots/host": "workspace:*",
       },
       "peerDependencies": {
-        "@momots/core": ">=0.1.0-alpha.0 <0.2.0",
+        "@momots/core": ">=0.1.0-alpha.0 <0.2.0 || >=0.1.1-alpha.0 <0.2.0",
         "remeda": "^2.32.0",
       },
     },
@@ -84,7 +84,7 @@
         "@momots/cli": "workspace:*",
       },
       "peerDependencies": {
-        "@momots/core": ">=0.1.0-alpha.0 <0.2.0",
+        "@momots/core": ">=0.1.0-alpha.0 <0.2.0 || >=0.1.1-alpha.0 <0.2.0",
         "remeda": "^2.32.0",
         "type-fest": "5.4.4",
       },
@@ -99,7 +99,7 @@
         "@momots/cli": "workspace:*",
       },
       "peerDependencies": {
-        "@momots/core": ">=0.1.0-alpha.0 <0.2.0",
+        "@momots/core": ">=0.1.0-alpha.0 <0.2.0 || >=0.1.1-alpha.0 <0.2.0",
         "remeda": "^2.32.0",
       },
     },

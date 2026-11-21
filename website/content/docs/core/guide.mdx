@@ -601,10 +601,11 @@ function isNonEmptyString(data: unknown): data is NonEmptyString;
 
 | Return | Description |
 | --- | --- |
-| `data is NonEmptyString` | `true` for string primitives with `trim().length > 0`, narrowing to `NonEmptyString`; otherwise `false` |
+| `data is NonEmptyString` | `true` for string primitives with `trim().length > 0`, narrowing successful checks to `NonEmptyString`; otherwise `false` |
 
-`NonEmptyString` intersects `string` with a private `unique symbol` brand; import its type from this subpath or
-the root. `false` does not exclude all strings: the value may be empty or whitespace-only.
+`NonEmptyString` is a static `Tagged<string, 'NonEmptyString'>` refinement exported from this subpath and the root.
+It does not wrap or alter the runtime string. Because the tag represents only the validated subset, a `false` result
+does not exclude ordinary strings: the value may still be empty or whitespace-only.
 Whitespace follows ECMAScript `trim()`; nonbreaking and ideographic spaces are removed, but zero-width space `\u200B` is not.
 
 ```ts
@@ -621,7 +622,7 @@ isNonEmptyString(123); // => false
 isNonEmptyString(null); // => false
 
 const values: unknown[] = ['momo', '', ' ', 123];
-const names: NonEmptyString[] = values.filter(isNonEmptyString);
+const names: NonEmptyString[] = values.filter(isNonEmptyString); // => ['momo']
 ```
 
 ### isPropertyKey
@@ -671,11 +672,12 @@ function isSafeInteger(
 
 | Return | Description |
 | --- | --- |
-| `data is SafeInteger` | Success narrows to `SafeInteger` when `options` is omitted or explicitly `undefined` |
-| `boolean` | With a bounds object or an object/undefined union, returns the safe-integer and interval check without type narrowing |
+| `data is SafeInteger` | Omitting `options` or passing literal `undefined` narrows a successful check to `SafeInteger` |
+| `boolean` | A bounds object, or a bounds-object/`undefined` union, checks the interval without narrowing |
 
-`SafeInteger` intersects `number` with a private `unique symbol` brand; import its type from this subpath or
-the root. `false` does not exclude all numbers: the value may be fractional or unsafe.
+`SafeInteger` is a static `Tagged<number, 'SafeInteger'>` refinement exported from this subpath and the root.
+It does not wrap or alter the runtime number. A failed unbounded guard does not exclude ordinary numbers, which may be
+fractional or unsafe; a bounded call returns `boolean` because an existing safe integer can still lie outside the interval.
 
 Bounds may be fractional or infinite, but cannot widen the safe-integer range. If either bound is `NaN` or `min > max`,
 return `false`.

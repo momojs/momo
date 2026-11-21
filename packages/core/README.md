@@ -5,12 +5,12 @@ text. The package also includes type helpers, singleton caching, and deduplicati
 of overlapping asynchronous calls. It does not depend on DOM, Fetch, or Storage
 APIs.
 
-Release channel: `beta`.
+Release channel: `alpha`.
 
 ## Install
 
 ```sh
-bun add @momots/core@beta remeda type-fest
+bun add @momots/core@alpha remeda type-fest
 ```
 
 `remeda` and `type-fest` are peer dependencies.
@@ -38,6 +38,7 @@ import { asArray } from "@momots/core/as/array";
 import { cardinality } from "@momots/core/cardinality";
 import { writable } from "@momots/core/cast/writable";
 import { DeliveryQueue } from "@momots/core/delivery-queue";
+import { destringify } from "@momots/core/destringify";
 import { toErrorMessage, toErrorSummary } from "@momots/core/error";
 import { hasOwn } from "@momots/core/guard/hasOwn";
 import { PropertyPath } from "@momots/core/property-path";

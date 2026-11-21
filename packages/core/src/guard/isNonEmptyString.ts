@@ -1,11 +1,8 @@
 import { isString } from 'remeda';
-
-declare const nonEmptyStringBrand: unique symbol;
+import type { Tagged } from 'type-fest';
 
 /** 包含非空白字符的原始字符串；通过 `isNonEmptyString` 校验后获得。 */
-export type NonEmptyString = string & {
-  readonly [nonEmptyStringBrand]: true;
-};
+export type NonEmptyString = Tagged<string, 'NonEmptyString'>;
 
 /**
  * 判断目标值是否为包含非空白字符的原始字符串。

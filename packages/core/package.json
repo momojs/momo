@@ -1,6 +1,6 @@
 {
   "name": "@momots/core",
-  "version": "0.1.1-alpha.0",
+  "version": "0.1.1-alpha.1",
   "description": "Functional utilities, type guards, and data transformations for TypeScript.",
   "keywords": [
     "momots",
@@ -76,6 +76,10 @@
     "./delivery-queue": {
       "types": "./dist/delivery-queue.d.ts",
       "import": "./dist/delivery-queue.js"
+    },
+    "./destringify": {
+      "types": "./dist/destringify.d.ts",
+      "import": "./dist/destringify.js"
     },
     "./eliminate": {
       "types": "./dist/eliminate.d.ts",
@@ -172,7 +176,8 @@
   },
   "files": ["dist", "README.md"],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "alpha"
   },
   "scripts": {
     "build": "momo build",
@@ -180,7 +185,8 @@
     "format": "biome format --write .",
     "typecheck:spec": "tsc --noEmit --project tsconfig.spec.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
-    "types": "tsc --project tsconfig.build.json"
+    "types": "tsc --project tsconfig.build.json",
+    "prepack": "bun run build && bun run test && bun run typecheck:spec"
   },
   "devDependencies": {
     "@momots/cli": "workspace:*"

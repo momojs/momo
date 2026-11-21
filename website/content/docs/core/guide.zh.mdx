@@ -601,10 +601,11 @@ function isNonEmptyString(data: unknown): data is NonEmptyString;
 
 | 返回 | 说明 |
 | --- | --- |
-| `data is NonEmptyString` | 字符串原始值且 `trim().length > 0` 时为 `true`，并收窄为 `NonEmptyString`；否则为 `false` |
+| `data is NonEmptyString` | 字符串原始值且 `trim().length > 0` 时为 `true`，并将成功分支收窄为 `NonEmptyString`；否则为 `false` |
 
-`NonEmptyString` 是 `string` 与私有 `unique symbol` 品牌的交集类型，可从本方法子路径或
-根入口通过 `import type` 导入。返回 `false` 不会排除所有字符串，值仍可能为空或纯空白。
+`NonEmptyString` 是从本方法子路径和根入口导出的静态 `Tagged<string, 'NonEmptyString'>` 精化类型，
+不会包装或改变运行时字符串。标签只表示已经验证的真子集，因此 `false` 不会排除普通字符串：
+值仍可能是空字符串或纯空白字符串。
 空白范围遵循 ECMAScript `trim()`；例如不间断空格和全角空格会被去除，零宽空格 `\u200B` 不会。
 
 ```ts
@@ -621,7 +622,7 @@ isNonEmptyString(123); // => false
 isNonEmptyString(null); // => false
 
 const values: unknown[] = ['momo', '', ' ', 123];
-const names: NonEmptyString[] = values.filter(isNonEmptyString);
+const names: NonEmptyString[] = values.filter(isNonEmptyString); // => ['momo']
 ```
 
 ### isPropertyKey
@@ -671,11 +672,12 @@ function isSafeInteger(
 
 | 返回 | 说明 |
 | --- | --- |
-| `data is SafeInteger` | 不传 `options` 或显式传入 `undefined` 时，成功会收窄为 `SafeInteger` |
-| `boolean` | 传入边界对象，或类型为边界对象与 `undefined` 联合的参数时，通过安全整数及区间检查为 `true`，否则为 `false`；不做类型收窄 |
+| `data is SafeInteger` | 不传 `options` 或传入字面量 `undefined` 时，成功分支收窄为 `SafeInteger` |
+| `boolean` | 传入边界对象，或边界对象与 `undefined` 的联合类型时，只检查区间而不做类型收窄 |
 
-`SafeInteger` 是 `number` 与私有 `unique symbol` 品牌的交集类型，可从本方法子路径或
-根入口通过 `import type` 导入。返回 `false` 不会排除所有数值，值仍可能是小数或不安全整数。
+`SafeInteger` 是从本方法子路径和根入口导出的静态 `Tagged<number, 'SafeInteger'>` 精化类型，
+不会包装或改变运行时数值。无边界守卫失败时不会排除普通数值，它仍可能是小数或不安全整数；
+带边界调用返回 `boolean`，因为已经验证的安全整数仍可能位于指定区间之外。
 
 边界允许小数和无穷值，但不会扩大安全整数的值域。任一边界为 `NaN`，或 `min > max` 时，
 返回 `false`。

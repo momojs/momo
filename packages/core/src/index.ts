@@ -3,6 +3,7 @@ export * from './cardinality.js';
 export * from './casing/index.js';
 export * from './compact.js';
 export * from './delivery-queue.js';
+export * from './destringify.js';
 export * from './eliminate.js';
 export * from './error/index.js';
 export * from './guard/hasOwn.js';
