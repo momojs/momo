@@ -34,6 +34,7 @@ realize(nextName, "momo"); // "momo-next"
 ## Subpath Imports
 
 ```ts
+import { ascend } from "@momots/core/ascend";
 import { asArray } from "@momots/core/as/array";
 import { cardinality } from "@momots/core/cardinality";
 import { writable } from "@momots/core/cast/writable";
@@ -41,6 +42,7 @@ import { DeliveryQueue } from "@momots/core/delivery-queue";
 import { destringify } from "@momots/core/destringify";
 import { toErrorMessage, toErrorSummary } from "@momots/core/error";
 import { hasOwn } from "@momots/core/guard/hasOwn";
+import { isSafeFinite } from "@momots/core/guard/isSafeFinite";
 import { PropertyPath } from "@momots/core/property-path";
 import { Singleflight } from "@momots/core/singleflight";
 import { timeout, TimeoutError } from "@momots/core/timeout";

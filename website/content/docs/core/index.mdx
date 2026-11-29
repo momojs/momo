@@ -47,13 +47,15 @@ import { toCamelCasedProperties } from "@momots/core/casing";
 
 | Topic | Subpath | Representative APIs |
 | --- | --- | --- |
+| Ancestor traversal | `ascend` | `ascend` |
 | Arrays | `as/array`, `compact` | `asArray`, `compact` |
 | Collection cardinality | `cardinality` | `cardinality` |
 | Key casing | `casing/*` | `toCamelCasedProperties`, `toSnakeCasedProperties`, … |
 | Value replacement | `eliminate` | `eliminate` |
 | Error text | `error`, `error/*` | `toErrorMessage`, `toErrorSummary` |
 | Lazy evaluation | `realize` | `realize` |
-| Type guards | `guard/*` | `isUndefined`, `isStringArray`, … |
+| String deserialization | `destringify` | `destringify` |
+| Type guards | `guard/*` | `isSafeFinite`, `isUndefined`, `isStringArray`, … |
 | Singleton caching | `singleton` | `singleton` |
 | Concurrent call deduplication | `singleflight` | `Singleflight` |
 | Wait timeouts | `timeout` | `timeout`, `TimeoutError` |

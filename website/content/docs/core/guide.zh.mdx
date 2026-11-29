@@ -106,15 +106,22 @@ cardinality(null);                 // => 0
 根入口：`@momots/core`；聚合子路径：`@momots/core/casing`；单函数子路径：`casing/*`
 
 除 `toCamelCasedPropertiesDeep` 外，以下属性转换函数均只处理普通对象的
-**顶层自有键**，值按引用保留。symbol 键不转换；数组和函数按照 TypeFest
-的类型语义原样返回。
+**顶层自有键**，值按引用保留。symbol 键不转换；数组、函数、类实例与其他
+非普通对象原样返回。静态类型无法确认对象是否为普通对象时，返回类型同时
+保留原类型和转换类型分支。
+
+下文的 `CasedPropertiesResult<T, Cased>` 与
+`CamelCasedPropertiesDeepResult<T>` 是用于说明返回值的内部辅助类型，
+不会从包入口单独导出。
 
 ### toCamelCasedProperties
 
 将普通对象的**顶层自有字符串键**转换为 camelCase。不递归处理嵌套对象；值按原引用保留。连续大写字符默认会规范化，与 TypeFest 的 `CamelCasedProperties` 一致。
 
 ```ts
-const toCamelCasedProperties = <T extends object>(data: T): CamelCasedProperties<T>;
+const toCamelCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, CamelCasedProperties<T>>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -123,7 +130,7 @@ const toCamelCasedProperties = <T extends object>(data: T): CamelCasedProperties
 
 | 返回 | 说明 |
 | --- | --- |
-| `CamelCasedProperties<T>` | 键名转为 camelCase 的新对象 |
+| `CasedPropertiesResult<T, CamelCasedProperties<T>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toCamelCasedProperties } from '@momots/core/casing/toCamelCasedProperties';
@@ -135,13 +142,14 @@ toCamelCasedProperties({ user_name: 'John', user_age: 30 });
 ### toCamelCasedPropertiesDeep
 
 递归转换普通对象、数组元素和 `Set` 成员中的字符串键。支持循环引用；
-symbol 键以及 TypeFest 定义的非递归值（如函数、`Date`、`RegExp`、
-`Promise`）保持不变。
+symbol 键以及函数、`Date`、`RegExp`、`Promise`、`Map`、类实例等
+非普通对象保持不变。嵌套对象是否为普通对象无法由静态类型确认时，
+结果会同时保留原类型和深度转换类型分支。
 
 ```ts
 const toCamelCasedPropertiesDeep = <T>(
   data: T,
-): CamelCasedPropertiesDeep<T>;
+): CamelCasedPropertiesDeepResult<T>;
 ```
 
 ```ts
@@ -162,7 +170,9 @@ toCamelCasedPropertiesDeep({
 将普通对象的**顶层自有字符串键**转换为 PascalCase。不递归；值按原引用保留。
 
 ```ts
-const toPascalCasedProperties = <T extends object>(data: T): PascalCasedProperties<T>;
+const toPascalCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, PascalCasedProperties<T>>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -171,7 +181,7 @@ const toPascalCasedProperties = <T extends object>(data: T): PascalCasedProperti
 
 | 返回 | 说明 |
 | --- | --- |
-| `PascalCasedProperties<T>` | 键名转为 PascalCase 的新对象 |
+| `CasedPropertiesResult<T, PascalCasedProperties<T>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toPascalCasedProperties } from '@momots/core/casing/toPascalCasedProperties';
@@ -185,7 +195,12 @@ toPascalCasedProperties({ user_name: 'John' });
 将普通对象的**顶层自有字符串键**转换为 snake_case。不递归；值按原引用保留。数字分段遵循 `splitOnNumbers: true`。
 
 ```ts
-const toSnakeCasedProperties = <T extends object>(data: T): SnakeCasedProperties<T, { splitOnNumbers: true }>;
+const toSnakeCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<
+  T,
+  SnakeCasedProperties<T, { splitOnNumbers: true }>
+>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -194,7 +209,7 @@ const toSnakeCasedProperties = <T extends object>(data: T): SnakeCasedProperties
 
 | 返回 | 说明 |
 | --- | --- |
-| `SnakeCasedProperties<T>` | 键名转为 snake_case 的新对象 |
+| `CasedPropertiesResult<T, SnakeCasedProperties<T, { splitOnNumbers: true }>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toSnakeCasedProperties } from '@momots/core/casing/toSnakeCasedProperties';
@@ -208,7 +223,12 @@ toSnakeCasedProperties({ userName: 'John' });
 将普通对象的**顶层自有字符串键**转换为 kebab-case。不递归；值按原引用保留。数字分段遵循 `splitOnNumbers: true`。
 
 ```ts
-const toKebabCasedProperties = <T extends object>(data: T): KebabCasedProperties<T, { splitOnNumbers: true }>;
+const toKebabCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<
+  T,
+  KebabCasedProperties<T, { splitOnNumbers: true }>
+>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -217,7 +237,7 @@ const toKebabCasedProperties = <T extends object>(data: T): KebabCasedProperties
 
 | 返回 | 说明 |
 | --- | --- |
-| `KebabCasedProperties<T>` | 键名转为 kebab-case 的新对象 |
+| `CasedPropertiesResult<T, KebabCasedProperties<T, { splitOnNumbers: true }>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toKebabCasedProperties } from '@momots/core/casing/toKebabCasedProperties';
@@ -231,7 +251,9 @@ toKebabCasedProperties({ USER_NAME: 'John' });
 将普通对象的**顶层自有字符串键**转换为大写。不递归；值按原引用保留。
 
 ```ts
-const toUpperCasedProperties = <T extends object>(data: T): UpperCasedProperties<T>;
+const toUpperCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, UpperCasedProperties<T>>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -240,7 +262,7 @@ const toUpperCasedProperties = <T extends object>(data: T): UpperCasedProperties
 
 | 返回 | 说明 |
 | --- | --- |
-| `UpperCasedProperties<T>` | 键名转为大写的新对象 |
+| `CasedPropertiesResult<T, UpperCasedProperties<T>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toUpperCasedProperties } from '@momots/core/casing/toUpperCasedProperties';
@@ -254,7 +276,9 @@ toUpperCasedProperties({ userName: 'John' });
 将普通对象的**顶层自有字符串键**转换为小写。不递归；值按原引用保留。
 
 ```ts
-const toLowerCasedProperties = <T extends object>(data: T): LowerCasedProperties<T>;
+const toLowerCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, LowerCasedProperties<T>>;
 ```
 
 | 参数 | 类型 | 说明 |
@@ -263,7 +287,7 @@ const toLowerCasedProperties = <T extends object>(data: T): LowerCasedProperties
 
 | 返回 | 说明 |
 | --- | --- |
-| `LowerCasedProperties<T>` | 键名转为小写的新对象 |
+| `CasedPropertiesResult<T, LowerCasedProperties<T>>` | 普通对象返回键名转换后的新对象；非普通对象原样返回 |
 
 ```ts
 import { toLowerCasedProperties } from '@momots/core/casing/toLowerCasedProperties';
@@ -320,8 +344,13 @@ function eliminate<const T, const P, D = undefined>(
   source: T,
   sentinel: P,
   otherwise?: D,
-): T extends P ? Exclude<T, P> | D : T;
+): Eliminated<T, P, D>;
 ```
+
+`Eliminated<T, P, D>` 是签名使用的内部辅助类型，不单独导出。只有当 `P`
+是可由类型唯一确定的单个原始值字面量时，返回类型才会从 `T` 中排除该值。
+宽类型、联合类型、对象类型以及无法区分 `0` 与 `-0` 的 `0` 会保留原输入
+类型分支；当 `T` 与 `P` 不可能重叠时，返回类型保持为 `T`。
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
@@ -331,7 +360,7 @@ function eliminate<const T, const P, D = undefined>(
 
 | 返回 | 说明 |
 | --- | --- |
-| `Exclude<T, P> \| D \| T` | 命中哨兵时返回 `otherwise`，否则返回 `source` |
+| `Eliminated<T, P, D>` | 命中哨兵时返回 `otherwise`，否则返回 `source`；仅对单个原始值字面量做排除收窄 |
 
 ```ts
 import { eliminate } from '@momots/core/eliminate';
@@ -339,6 +368,9 @@ import { eliminate } from '@momots/core/eliminate';
 eliminate(false, false);                   // => undefined
 eliminate(false, false, 'fallback');       // => 'fallback'
 eliminate(Number.NaN, Number.NaN, 'nan');  // => 'nan'
+
+const value = 1 as 1 | 2;
+eliminate(value, 1); // => 2 | undefined
 ```
 
 例如，只有模块可见、还有更多数据且流水号非空时，才创建埋点参数。
@@ -488,6 +520,64 @@ realize('momo');                            // => 'momo'
 realize((a, b) => `${a}-${b}`, 'a', 'b');   // => 'a-b'
 ```
 
+## 字符串反序列化
+
+子路径：`destringify`（也从根入口导出）
+
+### destringify
+
+去除字符串两端空白后，将其反序列化为 JSON 值；非字符串输入原样返回。
+此外还会以不区分大小写的方式识别 `true`、`false`、`null`、`undefined`、
+`NaN`、`Infinity` 和 `-Infinity`。默认情况下，无效字符串返回 `null`；
+传入 `{ strict: true }` 时，解析失败会抛出 `SyntaxError`。
+
+```ts
+import type { JsonValue } from 'type-fest';
+
+type DestringifiedValue = JsonValue | undefined;
+type Destringified<T> = T extends string ? DestringifiedValue : T;
+
+type DestringifyOptions = {
+  strict?: boolean;
+};
+
+function destringify(
+  value: string,
+  options?: DestringifyOptions,
+): DestringifiedValue;
+
+function destringify<T>(
+  value: string,
+  options?: DestringifyOptions,
+): T;
+
+function destringify<const T>(
+  value: T,
+  options?: DestringifyOptions,
+): Destringified<T>;
+```
+
+显式传入类型参数等价于类型断言，只会改变 TypeScript 的静态返回类型，
+不会校验运行时结果是否符合 `T`。`strict` 只控制解析失败是否抛错，
+不会验证对象结构。即使断言的类型不包含 `null`，非严格模式下的无效字符串
+仍会在运行时返回 `null`。
+
+```ts
+import { destringify } from '@momots/core/destringify';
+
+type Settings = { theme: 'light' | 'dark' };
+
+const settings = destringify<Settings>('{"theme":"dark"}');
+// 静态类型为 Settings；运行时不校验其结构
+
+const invalid = destringify<Settings>('not json');
+// 静态类型为 Settings；运行时为 null
+```
+
+处理不可信输入时，应省略类型参数，保留 `DestringifiedValue` 返回类型并在使用前
+自行校验和收窄。JSON 对象中的 `__proto__`、`constructor` 等键会被原样保留；
+将结果用于对象赋值或深度合并前，应由调用方校验或移除危险键。
+
 ## 类型守卫
 
 子路径：`guard/*`
@@ -584,6 +674,58 @@ isFinite(new Number(1)); // => false
 
 const values: unknown[] = [1.5, '2', NaN, Infinity, 0];
 const numbers: FiniteNumber[] = values.filter(isFinite); // => [1.5, 0]
+```
+
+### isSafeFinite
+
+判断值是否为 JavaScript 安全整数数值范围内的有限数值原始值，允许整数和小数，
+不做类型转换。自定义闭区间边界不会扩大
+`Number.MIN_SAFE_INTEGER` 至 `Number.MAX_SAFE_INTEGER` 的安全范围。
+可从根入口或 `@momots/core/guard/isSafeFinite` 导入。
+
+```ts
+function isSafeFinite(data: unknown): data is SafeFinite;
+function isSafeFinite(data: unknown, options: undefined): data is SafeFinite;
+function isSafeFinite(
+  data: unknown,
+  options: { min?: number; max?: number } | undefined,
+): boolean;
+```
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `data` | `unknown` | 待判断的值 |
+| `options.min` | `number` | 包含式下界，默认 `Number.MIN_SAFE_INTEGER` |
+| `options.max` | `number` | 包含式上界，默认 `Number.MAX_SAFE_INTEGER` |
+
+| 返回 | 说明 |
+| --- | --- |
+| `data is SafeFinite` | 不传 `options` 或传入字面量 `undefined` 时，成功分支收窄为 `SafeFinite` |
+| `boolean` | 传入边界对象，或边界对象与 `undefined` 的联合类型时，只检查区间而不做类型收窄 |
+
+`SafeFinite` 是从本方法子路径和根入口导出的
+`Tagged<FiniteNumber, 'SafeFinite'>` 精化类型，不会包装或改变运行时数值。
+它包含安全范围内的小数，但不包含范围外的有限数。带边界调用返回 `boolean`，
+因为已经验证的安全有限数仍可能位于指定区间之外。
+
+边界允许小数和无穷值，但任一边界为 `NaN`、非数值类型或 `min > max` 时返回
+`false`。即使边界使用正负无穷，也不会接受安全范围之外的数值。
+
+```ts
+import { isSafeFinite } from '@momots/core/guard/isSafeFinite';
+import type { SafeFinite } from '@momots/core/guard/isSafeFinite';
+
+isSafeFinite(0.08); // => true
+isSafeFinite(0.08, { min: 0, max: 1 }); // => true
+isSafeFinite(-0); // => true
+isSafeFinite(Number.MAX_SAFE_INTEGER + 1); // => false
+isSafeFinite(Infinity); // => false
+isSafeFinite('0.08'); // => false
+isSafeFinite(0, { min: 1, max: -1 }); // => false
+isSafeFinite(0, { min: NaN }); // => false
+
+const values: unknown[] = [0.08, '1', NaN, -2, Infinity];
+const numbers: SafeFinite[] = values.filter(isSafeFinite); // => [0.08, -2]
 ```
 
 ### isNonEmptyString
@@ -1532,6 +1674,58 @@ PropertyPath.toSegments(['users', undefined]); // TypeError，index 1
 PropertyPath.toSegments(['users', -1]); // RangeError，index 1
 PropertyPath.toSegments(new Array(1)); // TypeError，index 0
 ```
+
+## 祖先溯源
+
+子路径：`ascend`
+
+### ascend
+
+从目标值的直接上级开始递归溯源，返回第一个让 `predicate` 成立的祖先，
+不检查起始值本身。`preimage` 返回 `null` 或 `undefined` 时提前结束。
+
+`depth` 表示最多检查多少个祖先，不是当前所在深度，默认值为 `99`：
+`0` 不调用 `preimage`，`1` 只检查直接上级。调用方必须根据实际数据结构
+估算所需溯源深度。值太小可能在命中前停止；由于实现保持递归，显式传入
+过大的值可能超过运行时调用栈限制。应选择能够覆盖预期结构的最小上限。
+
+```ts
+type AscendOptions = {
+  depth?: number;
+};
+
+function ascend<T>(
+  target: T,
+  preimage: (value: T) => T | null | undefined,
+  predicate: (value: T) => boolean,
+  options?: AscendOptions,
+): T | undefined;
+```
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `target` | `T` | 开始溯源的值；不会检查它本身 |
+| `preimage` | `(value: T) => T \| null \| undefined` | 返回直接上级；到达根时返回 nullish |
+| `predicate` | `(value: T) => boolean` | 判断并返回命中祖先 |
+| `options.depth` | `number` | 限制检查祖先数量的非负安全整数；默认 `99` |
+
+```ts
+import { ascend } from '@momots/core/ascend';
+
+const parents = new Map<string, string>([
+  ['leaf', 'branch'],
+  ['branch', 'root'],
+]);
+
+ascend(
+  'leaf',
+  (node) => parents.get(node),
+  (node) => node === 'root',
+  { depth: 2 },
+); // => 'root'
+```
+
+负数、小数、无穷值和 `NaN` 会抛出 `RangeError`。
 
 ## 树结构
 

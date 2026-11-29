@@ -106,15 +106,22 @@ cardinality(null);                 // => 0
 Root: `@momots/core`; aggregate subpath: `@momots/core/casing`; individual subpaths: `casing/*`
 
 Except for `toCamelCasedPropertiesDeep`, these converters process only plain objects'
-**top-level own keys**, retaining value references. Symbol keys are unchanged; arrays and functions follow TypeFest's
-type semantics and pass through unchanged.
+**top-level own keys**, retaining value references. Symbol keys are unchanged; arrays,
+functions, class instances, and other non-plain objects pass through unchanged. When the
+static type cannot prove that an object is plain, the return type retains both the original
+and converted branches.
+
+`CasedPropertiesResult<T, Cased>` and `CamelCasedPropertiesDeepResult<T>` below are
+internal helper types used to describe these return values; they are not separately exported.
 
 ### toCamelCasedProperties
 
 Convert a plain object's **top-level own string keys** to camelCase, without recursion and while retaining value references. Consecutive uppercase characters normalize by default, matching TypeFest's `CamelCasedProperties`.
 
 ```ts
-const toCamelCasedProperties = <T extends object>(data: T): CamelCasedProperties<T>;
+const toCamelCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, CamelCasedProperties<T>>;
 ```
 
 | Parameter | Type | Description |
@@ -123,7 +130,7 @@ const toCamelCasedProperties = <T extends object>(data: T): CamelCasedProperties
 
 | Return | Description |
 | --- | --- |
-| `CamelCasedProperties<T>` | New object with camelCase keys |
+| `CasedPropertiesResult<T, CamelCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toCamelCasedProperties } from '@momots/core/casing/toCamelCasedProperties';
@@ -135,13 +142,14 @@ toCamelCasedProperties({ user_name: 'John', user_age: 30 });
 ### toCamelCasedPropertiesDeep
 
 Recursively convert string keys in plain objects, array elements, and `Set` members. Circular references are supported;
-symbol keys and nonrecursive values defined by TypeFest, such as functions, `Date`, `RegExp`, and
-`Promise`, remain unchanged.
+symbol keys and non-plain values such as functions, `Date`, `RegExp`, `Promise`, `Map`, and
+class instances remain unchanged. When a nested object's plainness cannot be proven statically,
+the result retains both the original and deeply converted branches.
 
 ```ts
 const toCamelCasedPropertiesDeep = <T>(
   data: T,
-): CamelCasedPropertiesDeep<T>;
+): CamelCasedPropertiesDeepResult<T>;
 ```
 
 ```ts
@@ -162,7 +170,9 @@ toCamelCasedPropertiesDeep({
 Convert a plain object's **top-level own string keys** to PascalCase, without recursion and while retaining value references.
 
 ```ts
-const toPascalCasedProperties = <T extends object>(data: T): PascalCasedProperties<T>;
+const toPascalCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, PascalCasedProperties<T>>;
 ```
 
 | Parameter | Type | Description |
@@ -171,7 +181,7 @@ const toPascalCasedProperties = <T extends object>(data: T): PascalCasedProperti
 
 | Return | Description |
 | --- | --- |
-| `PascalCasedProperties<T>` | New object with PascalCase keys |
+| `CasedPropertiesResult<T, PascalCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toPascalCasedProperties } from '@momots/core/casing/toPascalCasedProperties';
@@ -185,7 +195,12 @@ toPascalCasedProperties({ user_name: 'John' });
 Convert a plain object's **top-level own string keys** to snake_case, without recursion and while retaining value references. Numeric segments follow `splitOnNumbers: true`.
 
 ```ts
-const toSnakeCasedProperties = <T extends object>(data: T): SnakeCasedProperties<T, { splitOnNumbers: true }>;
+const toSnakeCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<
+  T,
+  SnakeCasedProperties<T, { splitOnNumbers: true }>
+>;
 ```
 
 | Parameter | Type | Description |
@@ -194,7 +209,7 @@ const toSnakeCasedProperties = <T extends object>(data: T): SnakeCasedProperties
 
 | Return | Description |
 | --- | --- |
-| `SnakeCasedProperties<T>` | New object with snake_case keys |
+| `CasedPropertiesResult<T, SnakeCasedProperties<T, { splitOnNumbers: true }>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toSnakeCasedProperties } from '@momots/core/casing/toSnakeCasedProperties';
@@ -208,7 +223,12 @@ toSnakeCasedProperties({ userName: 'John' });
 Convert a plain object's **top-level own string keys** to kebab-case, without recursion and while retaining value references. Numeric segments follow `splitOnNumbers: true`.
 
 ```ts
-const toKebabCasedProperties = <T extends object>(data: T): KebabCasedProperties<T, { splitOnNumbers: true }>;
+const toKebabCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<
+  T,
+  KebabCasedProperties<T, { splitOnNumbers: true }>
+>;
 ```
 
 | Parameter | Type | Description |
@@ -217,7 +237,7 @@ const toKebabCasedProperties = <T extends object>(data: T): KebabCasedProperties
 
 | Return | Description |
 | --- | --- |
-| `KebabCasedProperties<T>` | New object with kebab-case keys |
+| `CasedPropertiesResult<T, KebabCasedProperties<T, { splitOnNumbers: true }>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toKebabCasedProperties } from '@momots/core/casing/toKebabCasedProperties';
@@ -231,7 +251,9 @@ toKebabCasedProperties({ USER_NAME: 'John' });
 Convert a plain object's **top-level own string keys** to uppercase, without recursion and while retaining value references.
 
 ```ts
-const toUpperCasedProperties = <T extends object>(data: T): UpperCasedProperties<T>;
+const toUpperCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, UpperCasedProperties<T>>;
 ```
 
 | Parameter | Type | Description |
@@ -240,7 +262,7 @@ const toUpperCasedProperties = <T extends object>(data: T): UpperCasedProperties
 
 | Return | Description |
 | --- | --- |
-| `UpperCasedProperties<T>` | New object with uppercase keys |
+| `CasedPropertiesResult<T, UpperCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toUpperCasedProperties } from '@momots/core/casing/toUpperCasedProperties';
@@ -254,7 +276,9 @@ toUpperCasedProperties({ userName: 'John' });
 Convert a plain object's **top-level own string keys** to lowercase, without recursion and while retaining value references.
 
 ```ts
-const toLowerCasedProperties = <T extends object>(data: T): LowerCasedProperties<T>;
+const toLowerCasedProperties = <T extends object>(
+  data: T,
+): CasedPropertiesResult<T, LowerCasedProperties<T>>;
 ```
 
 | Parameter | Type | Description |
@@ -263,7 +287,7 @@ const toLowerCasedProperties = <T extends object>(data: T): LowerCasedProperties
 
 | Return | Description |
 | --- | --- |
-| `LowerCasedProperties<T>` | New object with lowercase keys |
+| `CasedPropertiesResult<T, LowerCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
 import { toLowerCasedProperties } from '@momots/core/casing/toLowerCasedProperties';
@@ -320,8 +344,13 @@ function eliminate<const T, const P, D = undefined>(
   source: T,
   sentinel: P,
   otherwise?: D,
-): T extends P ? Exclude<T, P> | D : T;
+): Eliminated<T, P, D>;
 ```
+
+`Eliminated<T, P, D>` is an internal signature helper and is not separately exported.
+The return type excludes a sentinel from `T` only when `P` identifies one primitive literal.
+Broad types, unions, object types, and `0`—whose type cannot distinguish `0` from `-0`—retain
+the original input branch. When `T` and `P` cannot overlap, the return type remains `T`.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -331,7 +360,7 @@ function eliminate<const T, const P, D = undefined>(
 
 | Return | Description |
 | --- | --- |
-| `Exclude<T, P> \| D \| T` | `otherwise` on a sentinel match, otherwise `source` |
+| `Eliminated<T, P, D>` | `otherwise` on a match, otherwise `source`; exclusion narrowing applies only to one primitive literal |
 
 ```ts
 import { eliminate } from '@momots/core/eliminate';
@@ -339,6 +368,9 @@ import { eliminate } from '@momots/core/eliminate';
 eliminate(false, false);                   // => undefined
 eliminate(false, false, 'fallback');       // => 'fallback'
 eliminate(Number.NaN, Number.NaN, 'nan');  // => 'nan'
+
+const value = 1 as 1 | 2;
+eliminate(value, 1); // => 2 | undefined
 ```
 
 For example, generate analytics parameters only when a module is visible, more data exists, and the sequence ID is nonempty.
@@ -488,6 +520,65 @@ realize('momo');                            // => 'momo'
 realize((a, b) => `${a}-${b}`, 'a', 'b');   // => 'a-b'
 ```
 
+## String deserialization
+
+Subpath: `destringify` (also exported from the root)
+
+### destringify
+
+Trim a string and deserialize it as JSON; non-string inputs pass through unchanged.
+The function also recognizes `true`, `false`, `null`, `undefined`, `NaN`, `Infinity`,
+and `-Infinity` case-insensitively. Invalid strings return `null` by default; with
+`{ strict: true }`, parse failures throw a `SyntaxError`.
+
+```ts
+import type { JsonValue } from 'type-fest';
+
+type DestringifiedValue = JsonValue | undefined;
+type Destringified<T> = T extends string ? DestringifiedValue : T;
+
+type DestringifyOptions = {
+  strict?: boolean;
+};
+
+function destringify(
+  value: string,
+  options?: DestringifyOptions,
+): DestringifiedValue;
+
+function destringify<T>(
+  value: string,
+  options?: DestringifyOptions,
+): T;
+
+function destringify<const T>(
+  value: T,
+  options?: DestringifyOptions,
+): Destringified<T>;
+```
+
+Passing an explicit type argument is a type assertion. It changes only the static
+TypeScript return type and does not validate that the runtime result conforms to `T`.
+`strict` controls parse failures only; it does not validate object structure. Invalid
+input in non-strict mode still returns `null`, even when the asserted type excludes it.
+
+```ts
+import { destringify } from '@momots/core/destringify';
+
+type Settings = { theme: 'light' | 'dark' };
+
+const settings = destringify<Settings>('{"theme":"dark"}');
+// Static type: Settings; the runtime structure is not validated
+
+const invalid = destringify<Settings>('not json');
+// Static type: Settings; runtime value: null
+```
+
+For untrusted input, omit the type argument, retain the `DestringifiedValue` return type,
+and validate and narrow the result before use. JSON object keys such as `__proto__` and
+`constructor` are preserved; callers must validate or remove dangerous keys before object
+assignment or deep merging.
+
 ## Type guards
 
 Subpath: `guard/*`
@@ -584,6 +675,60 @@ isFinite(new Number(1)); // => false
 
 const values: unknown[] = [1.5, '2', NaN, Infinity, 0];
 const numbers: FiniteNumber[] = values.filter(isFinite); // => [1.5, 0]
+```
+
+### isSafeFinite
+
+Check for a finite numeric primitive within JavaScript's safe-integer numeric range,
+allowing both integers and decimals without coercion. Custom inclusive bounds cannot
+expand the safe range from `Number.MIN_SAFE_INTEGER` through
+`Number.MAX_SAFE_INTEGER`. Import from the root or
+`@momots/core/guard/isSafeFinite`.
+
+```ts
+function isSafeFinite(data: unknown): data is SafeFinite;
+function isSafeFinite(data: unknown, options: undefined): data is SafeFinite;
+function isSafeFinite(
+  data: unknown,
+  options: { min?: number; max?: number } | undefined,
+): boolean;
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `data` | `unknown` | Value to check |
+| `options.min` | `number` | Inclusive lower bound; defaults to `Number.MIN_SAFE_INTEGER` |
+| `options.max` | `number` | Inclusive upper bound; defaults to `Number.MAX_SAFE_INTEGER` |
+
+| Return | Description |
+| --- | --- |
+| `data is SafeFinite` | Without `options`, or with literal `undefined`, narrow a successful check to `SafeFinite` |
+| `boolean` | With a bounds object, or an object/`undefined` union, check the interval without narrowing |
+
+`SafeFinite` is a `Tagged<FiniteNumber, 'SafeFinite'>` refinement exported from
+this subpath and the root. It does not wrap or alter the runtime number. It includes
+decimals within the safe range but excludes finite numbers outside that range. Calls
+with bounds return `boolean`, because a previously validated value may still fall
+outside the requested interval.
+
+Bounds may be fractional or infinite. A `NaN` or nonnumeric bound, or `min > max`,
+returns `false`. Infinite bounds still do not admit values outside the safe range.
+
+```ts
+import { isSafeFinite } from '@momots/core/guard/isSafeFinite';
+import type { SafeFinite } from '@momots/core/guard/isSafeFinite';
+
+isSafeFinite(0.08); // => true
+isSafeFinite(0.08, { min: 0, max: 1 }); // => true
+isSafeFinite(-0); // => true
+isSafeFinite(Number.MAX_SAFE_INTEGER + 1); // => false
+isSafeFinite(Infinity); // => false
+isSafeFinite('0.08'); // => false
+isSafeFinite(0, { min: 1, max: -1 }); // => false
+isSafeFinite(0, { min: NaN }); // => false
+
+const values: unknown[] = [0.08, '1', NaN, -2, Infinity];
+const numbers: SafeFinite[] = values.filter(isSafeFinite); // => [0.08, -2]
 ```
 
 ### isNonEmptyString
@@ -1532,6 +1677,61 @@ PropertyPath.toSegments(['users', undefined]); // TypeError, index 1
 PropertyPath.toSegments(['users', -1]); // RangeError, index 1
 PropertyPath.toSegments(new Array(1)); // TypeError, index 0
 ```
+
+## Ancestor traversal
+
+Subpath: `ascend`
+
+### ascend
+
+Recursively walk from a value's immediate parent and return the first ancestor
+accepted by `predicate`. The starting value itself is not tested. Returning
+`null` or `undefined` from `preimage` ends traversal.
+
+`depth` is the maximum number of ancestors to inspect, not the current depth.
+It defaults to `99`: `0` does not call `preimage`, and `1` checks only the
+immediate parent. Callers must estimate the required traversal depth for their
+data. A value that is too small can stop before a match; an explicitly large
+value can exceed the runtime call-stack limit because traversal is recursive.
+Use the smallest upper bound that safely covers the expected structure.
+
+```ts
+type AscendOptions = {
+  depth?: number;
+};
+
+function ascend<T>(
+  target: T,
+  preimage: (value: T) => T | null | undefined,
+  predicate: (value: T) => boolean,
+  options?: AscendOptions,
+): T | undefined;
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `target` | `T` | Value whose ancestors are searched; it is not tested itself |
+| `preimage` | `(value: T) => T \| null \| undefined` | Returns the immediate parent, or a nullish value at the root |
+| `predicate` | `(value: T) => boolean` | Accepts the ancestor to return |
+| `options.depth` | `number` | Non-negative safe integer limiting inspected ancestors; defaults to `99` |
+
+```ts
+import { ascend } from '@momots/core/ascend';
+
+const parents = new Map<string, string>([
+  ['leaf', 'branch'],
+  ['branch', 'root'],
+]);
+
+ascend(
+  'leaf',
+  (node) => parents.get(node),
+  (node) => node === 'root',
+  { depth: 2 },
+); // => 'root'
+```
+
+Negative, fractional, infinite, and `NaN` depths throw `RangeError`.
 
 ## Trees
 

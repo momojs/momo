@@ -47,13 +47,15 @@ import { toCamelCasedProperties } from "@momots/core/casing";
 
 | 主题       | 子路径                | 代表 API                                    |
 | ---------- | --------------------- | ------------------------------------------- |
+| 祖先溯源   | `ascend`              | `ascend`                                    |
 | 数组       | `as/array`、`compact` | `asArray`、`compact`                        |
 | 集合基数   | `cardinality`         | `cardinality`                               |
 | 键名大小写 | `casing/*`            | `toCamelCasedProperties`、`toSnakeCasedProperties` …      |
 | 值替换     | `eliminate`           | `eliminate`                                 |
 | 错误文本   | `error`、`error/*`     | `toErrorMessage`、`toErrorSummary`            |
 | 惰性求值   | `realize`             | `realize`                                   |
-| 类型守卫   | `guard/*`             | `isUndefined`、`isStringArray` …            |
+| 字符串反序列化 | `destringify`      | `destringify`                               |
+| 类型守卫   | `guard/*`             | `isSafeFinite`、`isUndefined`、`isStringArray` … |
 | 单例缓存   | `singleton`           | `singleton`                                 |
 | 并发去重   | `singleflight`        | `Singleflight`                              |
 | 等待超时   | `timeout`             | `timeout`、`TimeoutError`                    |
