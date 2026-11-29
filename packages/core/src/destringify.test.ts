@@ -23,6 +23,18 @@ describe('destringify', () => {
     expect(destringify(undefined)).toBeUndefined();
   });
 
+  test('allows callers to assert a string result type without runtime validation', () => {
+    type Payload = { count: number };
+
+    const result = destringify<Payload>('{"count":1}');
+    expectTypeOf(result).toEqualTypeOf<Payload>();
+    expect(result).toEqual({ count: 1 });
+
+    const invalid = destringify<Payload>('invalid');
+    expectTypeOf(invalid).toEqualTypeOf<Payload>();
+    expect(invalid).toBeNull();
+  });
+
   test('parses JSON strings after trimming surrounding whitespace', () => {
     expect(destringify(' "Hello" ')).toBe('Hello');
     expect(destringify(' { "count": 1 } ')).toEqual({ count: 1 });
