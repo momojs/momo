@@ -1,4 +1,5 @@
 export * from './as/array.js';
+export * from './ascend.js';
 export * from './cardinality.js';
 export * from './casing/index.js';
 export * from './compact.js';

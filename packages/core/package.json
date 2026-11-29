@@ -17,6 +17,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./ascend": {
+      "types": "./dist/ascend.d.ts",
+      "import": "./dist/ascend.js"
+    },
     "./as/*": {
       "types": "./dist/as/*.d.ts",
       "import": "./dist/as/*.js"
