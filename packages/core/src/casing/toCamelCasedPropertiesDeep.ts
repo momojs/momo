@@ -1,7 +1,7 @@
 import { isArray, isPlainObject, toCamelCase } from 'remeda';
-import type { CamelCasedPropertiesDeep } from 'type-fest';
 
 import { defineEnumerableDataProperty } from './mapStringKeys.js';
+import type { CamelCasedPropertiesDeepResult } from './result.js';
 
 const camelCaseOptions = {
   preserveConsecutiveUppercase: false,
@@ -15,7 +15,7 @@ const camelCaseOptions = {
  */
 export const toCamelCasedPropertiesDeep = <T>(
   data: T,
-): CamelCasedPropertiesDeep<T> => {
+): CamelCasedPropertiesDeepResult<T> => {
   const seen = new WeakMap<object, unknown>();
 
   const transform = (value: unknown): unknown => {
@@ -68,5 +68,5 @@ export const toCamelCasedPropertiesDeep = <T>(
     return value;
   };
 
-  return transform(data) as CamelCasedPropertiesDeep<T>;
+  return transform(data) as CamelCasedPropertiesDeepResult<T>;
 };

@@ -1,6 +1,7 @@
 import type { PascalCasedProperties } from 'type-fest';
 
 import { mapStringKeys } from './mapStringKeys.js';
+import type { CasedPropertiesResult } from './result.js';
 import { toPascalCase } from './toPascalCase.js';
 
 /**
@@ -10,6 +11,9 @@ import { toPascalCase } from './toPascalCase.js';
  */
 export const toPascalCasedProperties = <T extends object>(
   data: T,
-): PascalCasedProperties<T> => {
-  return mapStringKeys(data, toPascalCase) as PascalCasedProperties<T>;
+): CasedPropertiesResult<T, PascalCasedProperties<T>> => {
+  return mapStringKeys(data, toPascalCase) as CasedPropertiesResult<
+    T,
+    PascalCasedProperties<T>
+  >;
 };

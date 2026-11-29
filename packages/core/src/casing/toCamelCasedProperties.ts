@@ -2,6 +2,7 @@ import { toCamelCase } from 'remeda';
 import type { CamelCasedProperties } from 'type-fest';
 
 import { mapStringKeys } from './mapStringKeys.js';
+import type { CasedPropertiesResult } from './result.js';
 
 const camelCaseOptions = {
   preserveConsecutiveUppercase: false,
@@ -14,8 +15,8 @@ const camelCaseOptions = {
  */
 export const toCamelCasedProperties = <T extends object>(
   data: T,
-): CamelCasedProperties<T> => {
+): CasedPropertiesResult<T, CamelCasedProperties<T>> => {
   return mapStringKeys(data, (key) =>
     toCamelCase(key, camelCaseOptions),
-  ) as CamelCasedProperties<T>;
+  ) as CasedPropertiesResult<T, CamelCasedProperties<T>>;
 };

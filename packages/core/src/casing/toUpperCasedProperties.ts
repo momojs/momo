@@ -1,6 +1,7 @@
 import { toUpperCase } from 'remeda';
 
 import { mapStringKeys } from './mapStringKeys.js';
+import type { CasedPropertiesResult } from './result.js';
 import type { UpperCasedProperties } from './types.js';
 
 /**
@@ -10,6 +11,9 @@ import type { UpperCasedProperties } from './types.js';
  */
 export const toUpperCasedProperties = <T extends object>(
   data: T,
-): UpperCasedProperties<T> => {
-  return mapStringKeys(data, toUpperCase) as UpperCasedProperties<T>;
+): CasedPropertiesResult<T, UpperCasedProperties<T>> => {
+  return mapStringKeys(data, toUpperCase) as CasedPropertiesResult<
+    T,
+    UpperCasedProperties<T>
+  >;
 };

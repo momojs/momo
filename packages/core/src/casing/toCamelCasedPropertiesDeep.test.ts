@@ -63,4 +63,20 @@ describe('toCamelCasedPropertiesDeep', () => {
     expect(result.promise).toBe(promise);
     expect(result.fn).toBe(fn);
   });
+
+  test('keeps nested class instances without claiming converted properties', () => {
+    class User {
+      readonly user_name = 'Momo';
+    }
+
+    const user = new User();
+    const result = toCamelCasedPropertiesDeep({ primary_user: user });
+
+    expect(result.primaryUser).toBe(user);
+    expect(Reflect.get(result.primaryUser, 'user_name')).toBe('Momo');
+    expect(Reflect.get(result.primaryUser, 'userName')).toBeUndefined();
+    expectTypeOf(result.primaryUser).toEqualTypeOf<
+      User | CamelCasedPropertiesDeep<User>
+    >();
+  });
 });

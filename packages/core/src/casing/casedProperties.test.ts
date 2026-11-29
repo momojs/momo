@@ -99,4 +99,18 @@ describe('shallow cased properties', () => {
     expectTypeOf(toCamelCasedProperties(array)).toEqualTypeOf<typeof array>();
     expectTypeOf(toCamelCasedProperties(fn)).toEqualTypeOf<typeof fn>();
   });
+
+  test('keeps class instances and exposes both possible static shapes', () => {
+    class User {
+      readonly user_name = 'Momo';
+    }
+
+    const input = new User();
+    const result = toCamelCasedProperties(input);
+
+    expect(result).toBe(input);
+    expect(Reflect.get(result, 'user_name')).toBe('Momo');
+    expect(Reflect.get(result, 'userName')).toBeUndefined();
+    expectTypeOf(result).toEqualTypeOf<User | CamelCasedProperties<User>>();
+  });
 });

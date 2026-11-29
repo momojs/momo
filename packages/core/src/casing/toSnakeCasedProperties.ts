@@ -2,6 +2,7 @@ import { toSnakeCase } from 'remeda';
 import type { SnakeCasedProperties } from 'type-fest';
 
 import { mapStringKeys } from './mapStringKeys.js';
+import type { CasedPropertiesResult } from './result.js';
 
 /**
  * 将普通对象的自有字符串键转换为 snake_case。
@@ -10,9 +11,12 @@ import { mapStringKeys } from './mapStringKeys.js';
  */
 export const toSnakeCasedProperties = <T extends object>(
   data: T,
-): SnakeCasedProperties<T, { splitOnNumbers: true }> => {
-  return mapStringKeys(data, toSnakeCase) as SnakeCasedProperties<
+): CasedPropertiesResult<
+  T,
+  SnakeCasedProperties<T, { splitOnNumbers: true }>
+> => {
+  return mapStringKeys(data, toSnakeCase) as CasedPropertiesResult<
     T,
-    { splitOnNumbers: true }
+    SnakeCasedProperties<T, { splitOnNumbers: true }>
   >;
 };
