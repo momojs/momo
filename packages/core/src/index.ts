@@ -10,6 +10,7 @@ export * from './guard/hasOwn.js';
 export * from './guard/isFinite.js';
 export * from './guard/isNonEmptyString.js';
 export * from './guard/isPropertyKey.js';
+export * from './guard/isSafeFinite.js';
 export * from './guard/isSafeInteger.js';
 export * from './guard/isStringArray.js';
 export * from './guard/isUndefined.js';
