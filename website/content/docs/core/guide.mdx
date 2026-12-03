@@ -526,15 +526,15 @@ Subpath: `destringify` (also exported from the root)
 
 ### destringify
 
-Trim a string and deserialize it as JSON; non-string inputs pass through unchanged.
-The function also recognizes `true`, `false`, `null`, `undefined`, `NaN`, `Infinity`,
-and `-Infinity` case-insensitively. Invalid strings return `null` by default; with
-`{ strict: true }`, parse failures throw a `SyntaxError`.
+Trim a string and deserialize it using standard JSON syntax only; non-string inputs pass
+through unchanged. `true`, `false`, and `null` must use JSON's lowercase spelling, while
+`undefined`, `NaN`, `Infinity`, and `-Infinity` are unsupported. Invalid strings return
+`null` by default; with `{ strict: true }`, parse failures throw a `SyntaxError`.
 
 ```ts
 import type { JsonValue } from 'type-fest';
 
-type DestringifiedValue = JsonValue | undefined;
+type DestringifiedValue = JsonValue;
 type Destringified<T> = T extends string ? DestringifiedValue : T;
 
 type DestringifyOptions = {

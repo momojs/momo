@@ -526,15 +526,15 @@ realize((a, b) => `${a}-${b}`, 'a', 'b');   // => 'a-b'
 
 ### destringify
 
-去除字符串两端空白后，将其反序列化为 JSON 值；非字符串输入原样返回。
-此外还会以不区分大小写的方式识别 `true`、`false`、`null`、`undefined`、
-`NaN`、`Infinity` 和 `-Infinity`。默认情况下，无效字符串返回 `null`；
+去除字符串两端空白后，仅按标准 JSON 语法反序列化；非字符串输入原样返回。
+`true`、`false` 和 `null` 必须使用 JSON 规定的小写拼写，`undefined`、`NaN`、
+`Infinity` 和 `-Infinity` 均不受支持。默认情况下，无效字符串返回 `null`；
 传入 `{ strict: true }` 时，解析失败会抛出 `SyntaxError`。
 
 ```ts
 import type { JsonValue } from 'type-fest';
 
-type DestringifiedValue = JsonValue | undefined;
+type DestringifiedValue = JsonValue;
 type Destringified<T> = T extends string ? DestringifiedValue : T;
 
 type DestringifyOptions = {
