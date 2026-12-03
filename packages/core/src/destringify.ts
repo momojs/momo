@@ -8,7 +8,7 @@ export type DestringifyOptions = {
 };
 
 /** 字符串输入可能反序列化得到的值。 */
-export type DestringifiedValue = JsonValue | undefined;
+export type DestringifiedValue = JsonValue;
 
 /** 根据输入是否为字符串计算 `destringify` 的返回值。 */
 export type Destringified<T> = T extends string ? DestringifiedValue : T;
@@ -16,9 +16,9 @@ export type Destringified<T> = T extends string ? DestringifiedValue : T;
 /**
  * 将字符串反序列化为 JSON 值，并原样返回非字符串输入。
  *
- * 解析标准 JSON，并额外以不区分大小写的方式识别 `true`、`false`、
- * `null`、`undefined`、`NaN` 和正负 `Infinity`。非严格模式下，无效字符串
- * 返回 `null`；严格模式下会抛出解析异常。
+ * 仅解析标准 JSON；`undefined`、`NaN`、正负 `Infinity`、大小写不正确的
+ * 布尔值或 `null` 都属于无效输入。非严格模式下，无效字符串返回 `null`；
+ * 严格模式下会抛出解析异常。
  *
  * 显式传入类型参数时，返回值会被断言为该类型。类型参数只影响 TypeScript
  * 静态类型，不会校验解析结果的结构或值；`strict` 也只控制解析失败是否抛错。
@@ -67,35 +67,8 @@ export function destringify(
   { strict = false }: DestringifyOptions = {},
 ): unknown {
   if (isString(value)) {
-    const trimmed = value.trim();
-    if (trimmed.length <= 9) {
-      switch (trimmed.toLowerCase()) {
-        case 'true': {
-          return true;
-        }
-        case 'false': {
-          return false;
-        }
-        case 'undefined': {
-          return undefined;
-        }
-        case 'null': {
-          return null;
-        }
-        case 'nan': {
-          return Number.NaN;
-        }
-        case 'infinity': {
-          return Number.POSITIVE_INFINITY;
-        }
-        case '-infinity': {
-          return Number.NEGATIVE_INFINITY;
-        }
-      }
-    }
-
     try {
-      return JSON.parse(trimmed);
+      return JSON.parse(value.trim());
     } catch (error) {
       if (strict) {
         throw error;

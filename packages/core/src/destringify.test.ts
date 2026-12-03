@@ -65,14 +65,25 @@ describe('destringify', () => {
     ).toBeUndefined();
   });
 
-  test('parses supported non-JSON primitive strings case-insensitively', () => {
-    expect(destringify(' TRUE ')).toBe(true);
-    expect(destringify('False')).toBe(false);
-    expect(destringify('UNDEFINED')).toBeUndefined();
-    expect(destringify('Null')).toBeNull();
-    expect(destringify('NaN')).toBeNaN();
-    expect(destringify('Infinity')).toBe(Number.POSITIVE_INFINITY);
-    expect(destringify('-INFINITY')).toBe(Number.NEGATIVE_INFINITY);
+  test('parses standard JSON primitives with their exact spelling', () => {
+    expect(destringify(' true ')).toBe(true);
+    expect(destringify('false')).toBe(false);
+    expect(destringify('null')).toBeNull();
+  });
+
+  test('rejects non-JSON primitive spellings', () => {
+    for (const value of [
+      ' TRUE ',
+      'False',
+      'UNDEFINED',
+      'Null',
+      'NaN',
+      'Infinity',
+      '-INFINITY',
+    ]) {
+      expect(destringify(value)).toBeNull();
+      expect(() => destringify(value, { strict: true })).toThrow(SyntaxError);
+    }
   });
 
   test('returns null for invalid strings and throws SyntaxError in strict mode', () => {
