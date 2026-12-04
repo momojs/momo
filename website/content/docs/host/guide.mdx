@@ -489,11 +489,11 @@ if (isStorage(value)) {
 
 ## String guards
 
-Subpath: `guard/is-hex-string`
+Subpaths: `guard/is-hex-string`, `guard/is-hex-color-string`
 
 ### isHexString
 
-Check for a CSS hex color literal (`#RGB` / `#RGBA` / `#RRGGBB` / `#RRGGBBAA`).
+Check for a non-empty hexadecimal byte string with an optional `0x` prefix.
 
 ```ts
 function isHexString(val: string): boolean;
@@ -501,17 +501,29 @@ function isHexString(val: string): boolean;
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `val` | `string` | Color string to check |
+| `val` | `string` | Hexadecimal string to check |
 
 | Return | Description |
 | --- | --- |
-| `boolean` | `true` for valid hex color syntax |
+| `boolean` | `true` for one or more complete hexadecimal bytes with an optional prefix |
 
 ```ts
 import { isHexString } from '@momots/host/guard/is-hex-string';
 
-isHexString('#0f08'); // => true
-isHexString('rgb(1, 2, 3)'); // => false
+isHexString('0xCAFE'); // => true
+isHexString('abc'); // => false
+isHexString('#0f08'); // => false
+```
+
+### isHexColorString
+
+Check for a CSS hex color literal (`#RGB` / `#RGBA` / `#RRGGBB` / `#RRGGBBAA`).
+
+```ts
+import { isHexColorString } from '@momots/host/guard/is-hex-color-string';
+
+isHexColorString('#0f08'); // => true
+isHexColorString('CAFE'); // => false
 ```
 
 ## Storage
@@ -541,7 +553,7 @@ class MemoryStorage implements Storage {
 
 ### Storagefy&lt;T&gt;
 
-A typed synchronous storage unit. Keys are stored as `Storagefy:<key>` and values as `{ value, expired }` JSON. Defaults to `localStorage`, falling back to `memory` only if the API is absent; browser access denial throws instead of silently using memory. Pass `MemoryStorage` explicitly when desired. Expiration is in **seconds**; changes dispatch `StorageEvent`.
+A typed synchronous storage cell. Each logical key maps to one `Storagefy:<key>` entry containing `{ version, value, ttl, utime }` JSON. The previous `Storagefy:v/t/u/s:*` layout and `{ value, expired }` envelope are neither read nor migrated. Defaults to `localStorage`, falling back to `memory` only if the API is absent; browser access denial throws instead of silently using memory. Pass `MemoryStorage` explicitly when desired. TTL is measured in **seconds**; local mutations synchronously notify matching subscribers.
 
 **Community comparison:** [localForage](https://github.com/localForage/localForage) offers asynchronous storage abstractions; [idb-keyval](https://github.com/jakearchibald/idb-keyval) offers Promise-based IndexedDB key/value storage. `Storagefy` suits synchronous `Storage`, typed values, expiration, and browser storage events. Use those community libraries for IndexedDB storage.
 
@@ -551,49 +563,46 @@ class Storagefy<T> {
 
   readonly key: string;
   readonly storage: Storage;
-  get snapshot(): T | null;
+  readonly expired: number;
+  readonly isExpired: boolean;
 
-  set(arg: Realizable<T, [T | null]>, expires?: number): void;
-  expire(arg: Realizable<number, [T | null]>): void;
-  get(): T | null;
+  set(arg: Realizable<T, [ReadonlyDeep<T> | null]>, expires?: number | null): void;
+  expire(arg: Realizable<number, [ReadonlyDeep<T> | null]>): void;
+  prune(): void;
+  get(): ReadonlyDeep<T> | null;
   subscribe(listener: () => void): () => void;
-  remove(): void;
+  del(): void;
 
   static readonly namespace: 'Storagefy';
-  static has(key: string, storage?: Storage): boolean;
   static keys(storage?: Storage): string[];
-  static used(storage?: Storage): number;
+  static usage(storage?: Storage): number;
   static clear(storage?: Storage): void;
-  static isNativeStorage: typeof isStorage;
-  static dispatch: (...args) => void;
 }
 ```
 
 | Instance method | Description |
 | --- | --- |
-| `set(arg, expires?)` | Write a value or functional update; the updater receives the decoded current value, and `expires` is seconds to expiration |
-| `expire(arg)` | Update expiration without changing the value; may derive seconds from the decoded current value; does not write if the key is absent |
-| `get()` | Read a value; delete expired or unparseable entries and return `null` |
+| `set(arg, expires?)` | Write a value or functional update; the updater receives the deeply readonly current value, or `null` when missing/expired |
+| `expire(arg)` | Refresh TTL without changing the value; its callback receives the deeply readonly current value, and it does nothing when the record is missing, expired, or malformed |
+| `prune()` | Delete the record when it is expired or malformed |
+| `get()` | Return the deeply readonly decoded value, `null` when missing/expired, and throw for malformed records |
 | `subscribe(listener)` | Subscribe to changes for the same underlying storage instance and key; returns unsubscribe without immediate notification |
-| `remove()` | Delete the key and dispatch `StorageEvent` |
-
-`Storagefy.isNativeStorage` and `StoragefyAsync.isNativeStorage` are aliases of `isStorage`.
-Event dispatch uses this guard too: native storage supplies `storageArea`, custom storage supplies `null`.
+| `del()` | Delete the physical record and notify matching subscribers |
 
 | Instance property | Description |
 | --- | --- |
 | `key` | Actual storage key with the `Storagefy:` namespace |
 | `storage` | Currently resolved underlying `Storage` instance |
-| `snapshot` | Read-only accessor for a side-effect-free snapshot; reuses object references when raw content is unchanged; returns `null` for expired/unparseable entries without deleting them |
+| `expired` | Absolute expiration timestamp in milliseconds, or `Infinity` when missing or without TTL; malformed records throw |
+| `isExpired` | Whether the current time is past `expired`; malformed records throw |
 
 | Static method | Description |
 | --- | --- |
-| `has(key)` | Whether a key exists |
-| `keys()` | List all keys in the namespace |
-| `used()` | Namespace storage usage in KB |
-| `clear()` | Remove all data in the namespace |
+| `keys()` | List physical keys in the namespace without parsing their records |
+| `usage()` | Stored raw-value size for the namespace in KB |
+| `clear()` | Remove all data in the namespace; the batch is not atomic |
 
-`get()` deletes expired or invalid-JSON entries and returns `null`; `set` throws when quota is exceeded.
+Omitting `expires` preserves the previous TTL while refreshing `utime`; `null` or `0` clears it, and a positive finite number replaces it. Values must be JSON-serializable. Serialization, storage access, and quota errors propagate to the caller. Decoded objects and arrays are deeply frozen, and unchanged raw records reuse the same reference. If `clear()` fails partway through, records already removed stay removed and notify their subscribers; the failed record and later records remain.
 
 ```ts
 import { Storagefy } from '@momots/host/storage';
@@ -604,116 +613,122 @@ cache.expire(600); // Keep the value; reset expiration to ten minutes from now
 cache.get(); // => { name: 'Momo' } | null
 ```
 
-Combine `snapshot` with `subscribe()` to connect UI or external subscription systems.
-Treat snapshot objects as read-only. Reading `snapshot` skips `get()` logging and deletion and starts no
-expiration timer; expiration is checked on the next snapshot read.
+Combine `get()` with `subscribe()` to connect UI or external subscription systems. No expiration timer is started; expiration is checked on the next read.
 
 ```ts
 const unsubscribe = cache.subscribe(() => {
-  console.log(cache.snapshot);
+  console.log(cache.get());
 });
 // When no longer needed: unsubscribe();
 ```
 
 Subscriptions bind to the underlying `Storage` instance and full key, not a particular `Storagefy` object.
-Changes through `set()`, `remove()`, `expire()`, and `Storagefy.clear()` synchronously notify subscribers in the same
+Changes through `set()`, `del()`, `expire()`, and `Storagefy.clear()` synchronously notify subscribers in the same
 runtime, including `MemoryStorage` without browser event APIs.
 Browsers also listen for same-storage-area events from other documents, including the null-key event from native `clear()`.
-Direct calls to underlying `Storage` methods in the current page do not notify automatically. Write through `Storagefy`
-or call `Storagefy.dispatch()` afterward.
+Direct calls to underlying `Storage` methods in the current page do not notify automatically; write through `Storagefy` when current-page subscribers must update.
 With a storage resolver, keep the underlying instance stable for a subscription; resubscribe when changing instances.
 
-### StoragefyAsync&lt;T&gt;
+### StoragefyCodec&lt;T&gt;
 
-Read/write and expiration semantics match `Storagefy`, but codecs can be **asynchronous**, without synchronous `snapshot` / `subscribe()` APIs. Defaults to `JSON.parse` / `JSON.stringify`; `static createAES<T>(hexKey)` creates AES-GCM codecs. `hexKey` must encode a supported 16-, 24-, or 32-byte AES key as hex (32, 48, or 64 hex characters).
-
-**Community comparison:** [localForage](https://github.com/localForage/localForage) and [idb-keyval](https://github.com/jakearchibald/idb-keyval) access underlying storage asynchronously. `StoragefyAsync` uses asynchrony for encoding/decoding, such as AES-GCM encryption; it still requires a synchronous `Storage` interface and cannot directly accept those libraries' asynchronous storage instances.
+`StoragefyCodec` stores the encoded string, TTL, and update time in the same single record while allowing `encode` and `decode` to return direct values or promises. Writes and deletion on one instance are serialized in call order; separate instances and browser realms are not coordinated. Encoding, decoding, record parsing, and storage errors propagate to the caller. This class makes serialization asynchronous; it does not provide an asynchronous storage backend such as IndexedDB.
 
 ```ts
-class StoragefyAsync<T> {
+class StoragefyCodec<T> {
   constructor(
     key: string,
     params?: {
-      store?: Realizable<Storage>;
-      encode?: (value: StoragefyValue<T>) => Promise<string> | string;
-      decode?: (value: string) => Promise<StoragefyValue<T>> | StoragefyValue<T>;
+      storage?: Realizable<Storage>;
+      encode?: (value: T) => Promise<string> | string;
+      decode?: (value: string) => Promise<T> | T;
     },
   );
 
-  set(arg: Realizable<T, [T | null]>, expires?: number): Promise<void>;
-  expire(arg: Realizable<number, [T | null]>): Promise<void>;
+  set(arg: Realizable<T, [T | null]>, expires?: number | null): Promise<void>;
   get(): Promise<T | null>;
-  remove(): void;
-
-  static createAES<T>(hexKey: string | (() => Promise<string>)): Promise<Codec<T>>;
-  // Static methods match Storagefy (namespace: StoragefyAsync)
+  del(): Promise<void>;
+  subscribe(listener: () => void): () => void;
 }
 ```
 
 ```ts
-import { StoragefyAsync } from '@momots/host/storage';
+import { StoragefyCodec } from '@momots/host/storage';
 
-const codec = await StoragefyAsync.createAES<Data>(
-  '00112233445566778899aabbccddeeff',
-);
-const cell = new StoragefyAsync<Data>('k', {
-  encode: codec.encode,
-  decode: codec.decode,
+const cell = new StoragefyCodec<Data>('k', {
+  encode: async (value) => JSON.stringify(value),
+  decode: async (value) => JSON.parse(value) as Data,
 });
-await cell.set(data);
-await cell.expire(600);
+await cell.set(data, 600);
 await cell.get();
 ```
 
-`StoragefyAsync.expire()` rewrites entries using the configured `decode` / `encode`, preserving formats such as AES.
-
-## Persistent buffers
+## Persistent outboxes
 
 Subpath: `persistent`
 
-### PersistentBuffer&lt;T&gt;
+### PersistentOutbox&lt;T&gt;
 
-A lightweight persistent FIFO buffer. Restores from storage on construction and writes synchronously after each change. Storage defaults to the `memory` singleton; actual keys are `${namespace}:${key}`, with default namespace `PersistentBuffer`.
+A storage-backed outbox for at-least-once delivery. The constructor accepts a fixed, already-scoped `MomoStorage<string>`; the storage adapter owns physical key prefixes, persistence, and any remote access. Construction does not access storage. The first operation lazily restores the current snapshot, and every operation is serialized in call order.
 
-Persistence is relative to the injected storage. Default `memory` in Bun is still process-local and neither survives restarts nor spans processes.
+`append()` writes an encoded record before accepting its decoded snapshot. `peek()` returns values together with an opaque receipt. `ack()` uses that receipt to remove the exact observed records, so a delayed acknowledgement cannot remove values appended later. Repeated acknowledgement is idempotent. `clear()` removes all records currently visible to this instance.
+
+Several instances may append to the same outbox without overwriting one another. They may also restore and deliver the same record, so consumers must tolerate duplicates. Each instance works from its own snapshot. Records from multiple writers have a stable restore order that can differ from their chronological append order.
+
+Values round-trip through `JSON.stringify` and `JSON.parse` by default. Supply `stringify` or `parse` to customize either step. A custom `parse` can validate the record and throw on an unexpected shape. The storage and codecs must not call back into and await the same outbox, because that would wait on the operation currently holding its queue.
+
+Serialization, parsing, and storage errors reject the operation that encounters them with the original error. A failed lazy restore is not cached: the next queued operation starts a new restore, while a successful restore remains initialized and later operations continue from the instance's local snapshot. If parsing fails during restore, the current operation rejects by default. Set `strict: false` to delete invalid records and continue restoring; storage read, write, and cleanup errors always propagate.
 
 ```ts
-interface PersistentBufferOptions {
-  key: string;
-  namespace?: string;
-  storage?: Realizable<Storage>;
+interface PersistentOutboxOptions<T> {
+  storage: MomoStorage<string>;
+  parse?: (raw: string) => T;
+  stringify?: (value: T) => string | undefined;
+  strict?: boolean;
 }
 
-class PersistentBuffer<T> {
-  constructor(options: PersistentBufferOptions);
+interface OutboxBatch<T> {
+  readonly values: readonly T[];
+}
 
-  readonly key: string;
-  get size(): number;
+class PersistentOutbox<T> {
+  constructor(options: PersistentOutboxOptions<T>);
 
-  push(...args: T[]): void;
-  peekAll(): T[];
-  drain(count: number): void;
-  clear(): void;
+  size(): Promise<number>;
+  append(value: T): Promise<T>;
+  peek(limit?: number): Promise<OutboxBatch<T>>;
+  ack(batch: OutboxBatch<T>): Promise<void>;
+  clear(): Promise<void>;
 }
 ```
 
 | Method | Description |
 | --- | --- |
-| `push(...args)` | Append items |
-| `peekAll()` | Return a copy of all items |
-| `drain(count)` | Remove `count` consumed items from the front; counts beyond size behave like `clear()` |
-| `clear()` | Empty the buffer |
-
-Corrupt storage or write failures degrade silently without affecting core in-memory operations.
+| `append(value)` | Encode, persist, append, and return one canonical decoded snapshot |
+| `peek(limit)` | Read the oldest visible records and return an opaque acknowledgement receipt |
+| `ack(batch)` | Idempotently acknowledge the exact records represented by `batch` |
+| `size()` | Read the number of records currently visible to this instance |
+| `clear()` | Remove every record currently visible to this instance |
 
 ```ts
-import { PersistentBuffer } from '@momots/host/persistent';
-import { MemoryStorage } from '@momots/host/storage';
+import { PersistentOutbox } from '@momots/host/persistent';
+import type { MomoStorage } from '@momots/host/storage';
 
-const buf = new PersistentBuffer<number>({ key: 'events', storage: new MemoryStorage() });
-buf.push(1, 2, 3);
-buf.peekAll(); // => [1, 2, 3]
-buf.drain(2);  // Discard the oldest two items, leaving [3]
+const records = new Map<string, string>();
+const storage: MomoStorage<string> = {
+  entries: () => [...records.entries()],
+  get: (key) => records.get(key) ?? null,
+  set: (key, value) => void records.set(key, value),
+  del: (key) => void records.delete(key),
+};
+
+const outbox = new PersistentOutbox<number>({ storage });
+await outbox.append(1);
+await outbox.append(2);
+await outbox.append(3);
+const batch = await outbox.peek(2);
+batch.values; // => [1, 2]
+await outbox.ack(batch);
+(await outbox.peek()).values; // => [3]
 ```
 
 ## Binary encoding and decoding
@@ -762,7 +777,7 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer>;
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `hex` | `string` | Even-length hexadecimal string |
+| `hex` | `string` | Non-empty, even-length hexadecimal string with an optional `0x` prefix |
 
 | Return | Description |
 | --- | --- |
@@ -775,6 +790,36 @@ import { bytesToHex, hexToBytes } from '@momots/host/buffer';
 
 bytesToHex(new Uint8Array([0, 15, 255])); // => '000fff'
 Array.from(hexToBytes('010203'));         // => [1, 2, 3]
+```
+
+### AESCodec&lt;T&gt;
+
+Serialize values and encrypt them with AES-GCM. The key resolves to a raw 16-, 24-, or 32-byte AES key encoded as hex. Each payload uses a fresh 96-bit IV and the versioned `v1:<iv>,<ciphertext>` format.
+
+```ts
+class AESCodec<T> {
+  constructor(options: {
+    key: Promise<string> | (() => Promise<string>);
+    stringify: (value: T) => string;
+    parse: (value: string) => T;
+  });
+
+  encode(value: T): Promise<string>;
+  decode(code: string): Promise<T>;
+}
+```
+
+```ts
+import { AESCodec } from '@momots/host/buffer';
+
+const codec = new AESCodec<{ name: string }>({
+  key: Promise.resolve('00112233445566778899aabbccddeeff'),
+  stringify: JSON.stringify,
+  parse: (value) => JSON.parse(value) as { name: string },
+});
+
+const encrypted = await codec.encode({ name: 'Momo' });
+await codec.decode(encrypted); // => { name: 'Momo' }
 ```
 
 ## CSS colors
@@ -1002,32 +1047,6 @@ await toCurl('https://api.example.com/users', {
 //   -X 'POST' \
 //   -H 'content-type: application/json' \
 //   --data-raw '{"name":"Momo"}'
-```
-
-## Scroll positioning
-
-Subpath: `nearest`
-
-### nearestScrollable
-
-Search upward recursively from an element for the nearest scrollable ancestor.
-
-```ts
-function nearestScrollable(element: unknown): HTMLElement | undefined;
-```
-
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `element` | `unknown` | Starting DOM element |
-
-| Return | Description |
-| --- | --- |
-| `HTMLElement \| undefined` | Nearest scrollable ancestor, or `undefined` |
-
-```ts
-import { nearestScrollable } from '@momots/host/nearest';
-
-nearestScrollable(el)?.scrollTo({ top: 0 });
 ```
 
 ## Browser fingerprints

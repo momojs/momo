@@ -44,14 +44,14 @@ All public entries are safe to import in browsers and Bun, but importability doe
 | `buffer` | Full | Full | Uses Web Platform `Blob`, Base64, and typed arrays |
 | `fetch` | Full | Full | Uses Bun's native Fetch API |
 | `storage` | Full | Degraded | Defaults to process-local `MemoryStorage`, without `StorageEvent` |
-| `persistent` | Full | Degraded | Default persistence is process-local, not shared across processes or restarts |
+| `persistent` | Full | Full | Persists through the injected `Storage`; durability follows that backend |
 | `css/to-rgb` | Full | Full | Pure string parsing, no DOM dependency |
 | `css/to-css-variable` | Full | Unavailable | Returns `initial` or `undefined` without a DOM |
 | `canvas` | Full | Unavailable | `measureText` returns `undefined` without Canvas |
 | `truncated` | Full | Degraded | Returns original text without Canvas |
 | `fingerprint` | Browser semantics | Host semantics | Identifies the Bun host/process, not the requesting visitor |
 | Web API guards | Full | Full | Recognizes `Blob`, streams, `FormData`, buffers, and similar objects |
-| DOM guards and `nearest` | Full | Unavailable | Returns `false` or `undefined` without a DOM |
+| DOM guards | Full | Unavailable | Return `false` without a DOM |
 | UA guards | Full | Full with explicit input | Pass the request UA; the default describes the Bun service itself |
 
 Bun services can directly use `buffer`, `fetch`, `css/to-rgb`, and Web API guards. Storage requires accepting process-local fallback or injecting external `Storage`; DOM, Canvas, and visitor fingerprints belong in the browser.
@@ -61,14 +61,13 @@ Bun services can directly use `buffer`, `fetch`, `css/to-rgb`, and Web API guard
 | Topic | Subpath | Representative APIs |
 | ----------- | ------------- | ---------------------------------------------- |
 | Guards | `guard/is-*` | `isMobile`, `isElement`, `isCSSStyleRule`, `isBlob`, `isSSR` … |
-| Storage | `storage` | `Storagefy`, `StoragefyAsync`, `MemoryStorage` |
-| Buffers | `persistent` | `PersistentBuffer` |
+| Storage | `storage` | `Storagefy`, `StoragefyCodec`, `MemoryStorage` |
+| Outboxes | `persistent` | `PersistentOutbox` |
 | Binary data | `buffer` | `bytesToHex`, `hexToBytes`, `blobToBytes` |
 | CSS         | `css/*`       | `toRGB`、`toCSSVariable`、`toCSSRGBVariable`   |
 | Canvas      | `canvas`      | `measureText`                                  |
 | Text truncation | `truncated` | `truncated` |
 | Requests | `fetch` | `toCurl` |
-| Scrolling | `nearest` | `nearestScrollable` |
 | Fingerprints | `fingerprint` | `projection` |
 
 See the [guide](/docs/host/guide) for individual APIs or [examples](/docs/host/examples) for reusable snippets.

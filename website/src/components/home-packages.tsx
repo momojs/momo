@@ -62,14 +62,14 @@ const settings = new Storagefy<Display>('display');
 const list = new Storagefy<Display>('display');
 
 const unsubscribe = list.subscribe(() => {
-  console.log(list.snapshot?.density);
+  console.log(list.get()?.density);
 });
 
 settings.set({ density: 'compact' }); // 订阅收到 compact
 // 刷新后使用相同的 key，仍可读取已保存的设置
 settings.get(); // { density: 'compact' }
 
-settings.remove(); // 清除设置，订阅同步收到变更
+settings.del(); // 清除设置，订阅同步收到变更
 unsubscribe();`,
     accent: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
   },

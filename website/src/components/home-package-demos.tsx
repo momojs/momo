@@ -215,7 +215,7 @@ function useDisplayPreference() {
       },
       getSnapshot: () => {
         try {
-          const value = storage.snapshot;
+          const value = storage.get();
           return value?.density === 'compact' ||
             value?.density === 'comfortable'
             ? value
@@ -281,7 +281,7 @@ export function HomeHostDemo() {
 
   function save(next: DisplayPreference['density'] | null) {
     try {
-      if (next === null) storage.remove();
+      if (next === null) storage.del();
       else storage.set({ density: next });
       setError(undefined);
     } catch {

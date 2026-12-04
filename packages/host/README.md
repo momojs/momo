@@ -3,7 +3,7 @@
 `@momots/host` provides utilities for storage, binary data, Fetch, CSS, and DOM
 APIs.
 
-Current release: `0.1.0-beta.0` (`beta` tag).
+Current release: `0.1.0-beta.3` (`beta` tag).
 
 ## Install
 
@@ -19,6 +19,13 @@ bun add @momots/host@beta @momots/core@beta remeda type-fest
 Import `toSearchParams` from `@momots/drive` when constructing Drive query
 parameters.
 
+`Storagefy` now stores one `{ version, value, ttl, utime }` record at
+`Storagefy:<key>`. The previous `Storagefy:v/t/u/s:*` layout and
+`{ value, expired }` envelope are neither read nor migrated.
+
+`nearestScrollable` and the `@momots/host/nearest` entry were removed without
+a replacement.
+
 ## Runtime compatibility
 
 Compatibility is defined per module, along two independent dimensions:
@@ -32,29 +39,29 @@ mean that DOM-only behavior is available. Bun services should prefer subpath
 imports so their runtime dependencies remain explicit.
 
 Storage uses memory only when `localStorage` is absent. If the browser denies
-access to `localStorage`, `Storagefy` and `StoragefyAsync` propagate the error;
+access to `localStorage`, `Storagefy` and `StoragefyCodec` propagate the error;
 pass `MemoryStorage` explicitly when memory storage is intended.
 
-Synchronous `Storagefy` items expose a read-only `snapshot` getter for cached,
-side-effect-free reads and `subscribe(listener)` for changes to the same key and
-backing storage.
-Local subscriptions work with `MemoryStorage` without browser event APIs;
-browser subscriptions also handle other documents' storage events, including
-`clear()`. Snapshot reads return `null` for expired data without deleting it;
-`get()` keeps its cleanup behavior. Neither API schedules expiration timers.
+Synchronous `Storagefy` items expose `get()` for cached immutable reads and
+`subscribe(listener)` for changes to the same key and backing storage. Local
+subscriptions work with `MemoryStorage` without browser event APIs; browser
+subscriptions also handle other documents' storage events, including
+`clear()`. Expired reads return `null` without deleting the record; call
+`prune()` to remove expired or malformed records. No expiration timer is
+scheduled.
 
 | Entry | Browser | Bun service | Bun behavior |
 | --- | --- | --- | --- |
 | `buffer` | Full | Full | Uses Web Platform `Blob`, Base64, and typed arrays |
 | `fetch` | Full | Full | Uses the native Fetch API |
 | `storage` | Full | Fallback | Defaults to process-local `MemoryStorage`; no `StorageEvent` |
-| `persistent` | Full | Fallback | Defaults to process-local memory, not restart-safe storage |
+| `persistent` | Full | Full | Persists through injected `MomoStorage<string>`; durability follows that backend |
 | `css/to-rgb` | Full | Full | Pure string parsing |
 | `css/to-css-variable` | Full | Unavailable | Returns `initial` or `undefined` without a DOM |
 | `canvas` | Full | Unavailable | `measureText` returns `undefined` without Canvas |
 | `fingerprint` | Browser semantics | Host semantics | Identifies the Bun host/process, not the requesting visitor |
 | Web API guards | Full | Full | Covers `Blob`, streams, `FormData`, buffers, and similar APIs |
-| DOM guards and `nearest` | Full | Unavailable | Returns `false` or `undefined` without a DOM |
+| DOM guards | Full | Unavailable | Return `false` without a DOM |
 | UA guards | Full | Full with explicit input | Pass the request UA; Bun's default UA describes the server runtime |
 
 ## Usage
@@ -84,13 +91,14 @@ const fingerprint = await projection();
 ## Subpath Imports
 
 ```ts
-import { bytesToHex } from "@momots/host/buffer";
+import { AESCodec, bytesToHex } from "@momots/host/buffer";
 import { measureText } from "@momots/host/canvas";
 import { toRGB } from "@momots/host/css/to-rgb";
 import { toCurl } from "@momots/host/fetch";
 import { projection } from "@momots/host/fingerprint";
 import { isCSSStyleRule } from "@momots/host/guard/is-css-style-rule";
 import { isMobile } from "@momots/host/guard/is-mobile";
+import { PersistentOutbox } from "@momots/host/persistent";
 import { Storagefy } from "@momots/host/storage";
 ```
 

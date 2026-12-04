@@ -59,29 +59,82 @@ window.addEventListener('storage', (e) => {
 });
 ```
 
-## Offline buffering for analytics
+## Offline outbox for analytics
 
 ```ts
-import { PersistentBuffer } from '@momots/host/persistent';
+import { PersistentOutbox } from '@momots/host/persistent';
+import type { MomoStorage } from '@momots/host/storage';
 
-const queue = new PersistentBuffer<{ type: string; ts: number }>({ key: 'analytics' });
-
-function track(type: string) {
-  queue.push({ type, ts: Date.now() });
-  void flush();
+function scopedStorage(
+  storage: Storage,
+  prefix: string,
+): MomoStorage<string> {
+  const physicalKey = (key: string) => `${prefix}${key}`;
+  return {
+    entries: () =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .flatMap((key) => {
+          if (!key?.startsWith(prefix)) return [];
+          const value = storage.getItem(key);
+          return value === null
+            ? []
+            : [[key.slice(prefix.length), value] as const];
+        }),
+    get: (key) => storage.getItem(physicalKey(key)),
+    set: (key, value) => storage.setItem(physicalKey(key), value),
+    del: (key) => storage.removeItem(physicalKey(key)),
+  };
 }
 
+interface AnalyticsEvent {
+  type: string;
+  ts: number;
+}
+
+const outbox = new PersistentOutbox<AnalyticsEvent>({
+  storage: scopedStorage(localStorage, 'AnalyticsOutbox:'),
+  parse(raw) {
+    const value: unknown = JSON.parse(raw);
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      'type' in value &&
+      typeof value.type === 'string' &&
+      'ts' in value &&
+      typeof value.ts === 'number'
+    ) {
+      return { type: value.type, ts: value.ts };
+    }
+    throw new TypeError('Invalid analytics event');
+  },
+});
+
+async function track(type: string) {
+  await outbox.append({ type, ts: Date.now() });
+  await flush();
+}
+
+let flushing = false;
 async function flush() {
-  const events = queue.peekAll();
-  if (events.length === 0) return;
+  if (flushing) return;
+  flushing = true;
   try {
-    await fetch('/api/track', { method: 'POST', body: JSON.stringify(events) });
-    queue.drain(events.length); // Remove only after successful reporting
-  } catch {
-    /* Keep on failure and retry later; data also survives page reloads */
+    while ((await outbox.size()) > 0) {
+      const batch = await outbox.peek(20);
+      const response = await fetch('/api/track', {
+        method: 'POST',
+        body: JSON.stringify(batch.values),
+      });
+      if (!response.ok) throw new Error(`Tracking failed: ${response.status}`);
+      await outbox.ack(batch);
+    }
+  } finally {
+    flushing = false;
   }
 }
 ```
+
+Failed requests leave their batch unacknowledged for a later retry. Delivery is at least once, so the server should deduplicate events by a message id when duplicates matter.
 
 ## Theme color to a translucent rgba overlay
 
@@ -102,16 +155,5 @@ import { toCurl } from '@momots/host/fetch';
 async function copyAsCurl(input: RequestInfo, init?: RequestInit) {
   const command = await toCurl(input.toString(), init);
   await navigator.clipboard.writeText(command);
-}
-```
-
-## Scroll the nearest scrollable container to the top
-
-```ts
-import { nearestScrollable } from '@momots/host/nearest';
-
-function scrollIntoContainerTop(el: HTMLElement) {
-  const container = nearestScrollable(el);
-  container?.scrollTo({ top: 0, behavior: 'smooth' });
 }
 ```

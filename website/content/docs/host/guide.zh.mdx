@@ -489,11 +489,11 @@ if (isStorage(value)) {
 
 ## 字符串守卫
 
-子路径：`guard/is-hex-string`
+子路径：`guard/is-hex-string`、`guard/is-hex-color-string`
 
 ### isHexString
 
-判断字符串是否为 CSS hex 颜色字面量（`#RGB` / `#RGBA` / `#RRGGBB` / `#RRGGBBAA`）。
+判断字符串是否为非空十六进制字节串，可带 `0x` 前缀。
 
 ```ts
 function isHexString(val: string): boolean;
@@ -501,17 +501,29 @@ function isHexString(val: string): boolean;
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `val` | `string` | 待判断的颜色字符串 |
+| `val` | `string` | 待判断的十六进制字符串 |
 
 | 返回 | 说明 |
 | --- | --- |
-| `boolean` | 符合 hex 颜色语法时为 `true` |
+| `boolean` | 去掉可选前缀后由一个或多个完整字节组成时为 `true` |
 
 ```ts
 import { isHexString } from '@momots/host/guard/is-hex-string';
 
-isHexString('#0f08'); // => true
-isHexString('rgb(1, 2, 3)'); // => false
+isHexString('0xCAFE'); // => true
+isHexString('abc'); // => false
+isHexString('#0f08'); // => false
+```
+
+### isHexColorString
+
+判断字符串是否为 CSS hex 颜色字面量（`#RGB` / `#RGBA` / `#RRGGBB` / `#RRGGBBAA`）。
+
+```ts
+import { isHexColorString } from '@momots/host/guard/is-hex-color-string';
+
+isHexColorString('#0f08'); // => true
+isHexColorString('CAFE'); // => false
 ```
 
 ## 存储
@@ -541,7 +553,7 @@ class MemoryStorage implements Storage {
 
 ### Storagefy&lt;T&gt;
 
-类型化的同步存储单元。键存为 `Storagefy:<key>`，值包装为 `{ value, expired }` JSON。默认使用 `localStorage`，运行时没有该 API 时使用 `memory`；浏览器拒绝访问时直接抛错，不静默写入内存。需要内存存储时可显式传入 `MemoryStorage`。过期时间单位为**秒**；变更时会派发 `StorageEvent`。
+类型化的同步存储单元。每个逻辑 key 对应一条 `Storagefy:<key>` 记录，内容为 `{ version, value, ttl, utime }` JSON。旧的 `Storagefy:v/t/u/s:*` 布局与 `{ value, expired }` envelope 均不会被读取或迁移。默认使用 `localStorage`，运行时没有该 API 时使用 `memory`；浏览器拒绝访问时直接抛错，不静默写入内存。需要内存存储时可显式传入 `MemoryStorage`。TTL 单位为**秒**；本地修改会同步通知匹配的订阅者。
 
 **社区对照：** [localForage](https://github.com/localForage/localForage) 提供异步存储抽象，[idb-keyval](https://github.com/jakearchibald/idb-keyval) 提供基于 IndexedDB 的 Promise 键值存储。`Storagefy` 适合需要同步 `Storage` 读写、类型化值、过期时间与浏览器存储事件的场景；需要 IndexedDB 存储时可使用前述社区库。
 
@@ -551,49 +563,46 @@ class Storagefy<T> {
 
   readonly key: string;
   readonly storage: Storage;
-  get snapshot(): T | null;
+  readonly expired: number;
+  readonly isExpired: boolean;
 
-  set(arg: Realizable<T, [T | null]>, expires?: number): void;
-  expire(arg: Realizable<number, [T | null]>): void;
-  get(): T | null;
+  set(arg: Realizable<T, [ReadonlyDeep<T> | null]>, expires?: number | null): void;
+  expire(arg: Realizable<number, [ReadonlyDeep<T> | null]>): void;
+  prune(): void;
+  get(): ReadonlyDeep<T> | null;
   subscribe(listener: () => void): () => void;
-  remove(): void;
+  del(): void;
 
   static readonly namespace: 'Storagefy';
-  static has(key: string, storage?: Storage): boolean;
   static keys(storage?: Storage): string[];
-  static used(storage?: Storage): number;
+  static usage(storage?: Storage): number;
   static clear(storage?: Storage): void;
-  static isNativeStorage: typeof isStorage;
-  static dispatch: (...args) => void;
 }
 ```
 
 | 实例方法 | 说明 |
 | --- | --- |
-| `set(arg, expires?)` | 写入值或函数式更新；更新函数接收已解码的当前值，`expires` 为过期秒数 |
-| `expire(arg)` | 更新现有值的过期秒数但不改变值；可根据已解码的当前值计算秒数，键不存在时不写入 |
-| `get()` | 读取值；过期或解析失败时自动删除并返回 `null` |
+| `set(arg, expires?)` | 写入值或函数式更新；更新函数接收深度只读的当前值，缺失或过期时接收 `null` |
+| `expire(arg)` | 刷新 TTL 但不改变值；回调接收深度只读的当前值，记录缺失、已过期或损坏时不写入 |
+| `prune()` | 记录已过期或损坏时将其删除 |
+| `get()` | 返回深度只读的解码值；缺失或过期时返回 `null`，记录损坏时抛错 |
 | `subscribe(listener)` | 订阅同底层存储实例、同 key 的变化；返回取消订阅函数，不立即通知 |
-| `remove()` | 删除键并派发 `StorageEvent` |
-
-`Storagefy.isNativeStorage` 与 `StoragefyAsync.isNativeStorage` 均为 `isStorage` 的别名。
-事件派发也使用该守卫：原生存储传入 `storageArea`，自定义存储传入 `null`。
+| `del()` | 删除物理记录并通知匹配的订阅者 |
 
 | 实例属性 | 说明 |
 | --- | --- |
 | `key` | 带 `Storagefy:` 命名空间的实际存储键 |
 | `storage` | 当前解析得到的底层 `Storage` 实例 |
-| `snapshot` | 只读访问器，读取无副作用的快照；原始内容未变时复用对象引用，过期或无法解析时返回 `null`，不删除条目 |
+| `expired` | 绝对过期时间戳（毫秒）；记录缺失或没有 TTL 时为 `Infinity`，记录损坏时抛错 |
+| `isExpired` | 当前时间是否已经超过 `expired`；记录损坏时抛错 |
 
 | 静态方法 | 说明 |
 | --- | --- |
-| `has(key)` | 键是否存在 |
-| `keys()` | 列出命名空间下所有键 |
-| `used()` | 命名空间已用空间（KB） |
-| `clear()` | 清除命名空间下所有数据 |
+| `keys()` | 不解析记录，列出命名空间下的物理键 |
+| `usage()` | 命名空间下原始存储值的大小（KB） |
+| `clear()` | 清除命名空间下所有数据；批量删除不具备原子性 |
 
-`get()` 读到过期项、JSON 解析失败时会自动删除并返回 `null`；`set` 超配额会抛错。
+省略 `expires` 会保留旧 TTL 并刷新 `utime`；`null` 或 `0` 清除 TTL；正有限数覆盖 TTL。值必须能够序列化为 JSON。序列化、存储访问和超配额错误都会向调用方抛出。解码后的对象与数组会被深度冻结；原始记录未变化时复用同一引用。`clear()` 若中途失败，此前已删除的记录不会恢复且会通知对应订阅者；失败记录及之后的记录保留。
 
 ```ts
 import { Storagefy } from '@momots/host/storage';
@@ -604,116 +613,122 @@ cache.expire(600); // 保留当前值，将过期时间刷新为 10 分钟后
 cache.get(); // => { name: 'Momo' } | null
 ```
 
-需要连接 UI 或其他外部订阅系统时，可配合 `snapshot` 与 `subscribe()`。
-快照对象应视为只读。读取 `snapshot` 不执行 `get()` 的日志和删除操作，也不启动
-过期计时器；过期状态在下一次读取快照时检查。
+需要连接 UI 或其他外部订阅系统时，可配合 `get()` 与 `subscribe()`。系统不会启动过期计时器；过期状态在下一次读取时检查。
 
 ```ts
 const unsubscribe = cache.subscribe(() => {
-  console.log(cache.snapshot);
+  console.log(cache.get());
 });
 // 不再需要监听时：unsubscribe();
 ```
 
 订阅绑定的是底层 `Storage` 实例与完整 key，不要求使用同一个 `Storagefy` 对象。
-通过 `set()`、`remove()`、`expire()` 和 `Storagefy.clear()` 修改时，同运行时的
+通过 `set()`、`del()`、`expire()` 和 `Storagefy.clear()` 修改时，同运行时的
 订阅者会同步收到通知，包括没有浏览器事件 API 的 `MemoryStorage`。
 浏览器还会监听其他文档的同存储区域事件，包括原生 `clear()` 的空 key 事件。
-当前页面直接调用底层 `Storage` 方法不会主动通知，需通过 `Storagefy` 写入，
-或随后调用 `Storagefy.dispatch()`。
+当前页面直接调用底层 `Storage` 方法不会主动通知；需要更新当前页面订阅者时，应通过 `Storagefy` 修改。
 使用存储 resolver 时，一次订阅期间应保持底层实例不变；切换实例需重新订阅。
 
-### StoragefyAsync&lt;T&gt;
+### StoragefyCodec&lt;T&gt;
 
-读写与过期语义与 `Storagefy` 一致，但支持可插拔的**异步** encode/decode，不提供同步 `snapshot` / `subscribe()` 接口。默认用 `JSON.parse` / `JSON.stringify`；提供 `static createAES<T>(hexKey)` 构造 AES-GCM 编解码器。`hexKey` 必须是 AES 支持的 16、24 或 32 字节 key 的十六进制字符串（分别对应 32、48 或 64 个 hex 字符）。
-
-**社区对照：** [localForage](https://github.com/localForage/localForage) 和 [idb-keyval](https://github.com/jakearchibald/idb-keyval) 用异步 API 访问底层存储。`StoragefyAsync` 的异步部分用于编解码，例如 AES-GCM 加解密；底层仍要求同步 `Storage` 接口，不能直接传入这些库的异步存储实例。
+`StoragefyCodec` 把编码字符串、TTL 与更新时间写入同一条记录，同时允许 `encode` 和 `decode` 返回直接值或 Promise。同一实例的写入和删除按调用顺序串行；不同实例和浏览器 realm 之间不做协调。编码、解码、记录解析与存储错误都会向调用方抛出。该类只让编解码过程异步，不提供 IndexedDB 一类的异步存储后端。
 
 ```ts
-class StoragefyAsync<T> {
+class StoragefyCodec<T> {
   constructor(
     key: string,
     params?: {
-      store?: Realizable<Storage>;
-      encode?: (value: StoragefyValue<T>) => Promise<string> | string;
-      decode?: (value: string) => Promise<StoragefyValue<T>> | StoragefyValue<T>;
+      storage?: Realizable<Storage>;
+      encode?: (value: T) => Promise<string> | string;
+      decode?: (value: string) => Promise<T> | T;
     },
   );
 
-  set(arg: Realizable<T, [T | null]>, expires?: number): Promise<void>;
-  expire(arg: Realizable<number, [T | null]>): Promise<void>;
+  set(arg: Realizable<T, [T | null]>, expires?: number | null): Promise<void>;
   get(): Promise<T | null>;
-  remove(): void;
-
-  static createAES<T>(hexKey: string | (() => Promise<string>)): Promise<Codec<T>>;
-  // 静态方法同 Storagefy（namespace 为 StoragefyAsync）
+  del(): Promise<void>;
+  subscribe(listener: () => void): () => void;
 }
 ```
 
 ```ts
-import { StoragefyAsync } from '@momots/host/storage';
+import { StoragefyCodec } from '@momots/host/storage';
 
-const codec = await StoragefyAsync.createAES<Data>(
-  '00112233445566778899aabbccddeeff',
-);
-const cell = new StoragefyAsync<Data>('k', {
-  encode: codec.encode,
-  decode: codec.decode,
+const cell = new StoragefyCodec<Data>('k', {
+  encode: async (value) => JSON.stringify(value),
+  decode: async (value) => JSON.parse(value) as Data,
 });
-await cell.set(data);
-await cell.expire(600);
+await cell.set(data, 600);
 await cell.get();
 ```
 
-`StoragefyAsync.expire()` 会使用实例配置的 `decode` / `encode` 重新写入条目，因此 AES 等自定义编解码器仍会保持原有存储格式。
-
-## 持久缓冲
+## 持久发件箱
 
 子路径：`persistent`
 
-### PersistentBuffer&lt;T&gt;
+### PersistentOutbox&lt;T&gt;
 
-轻量的持久化 FIFO 缓冲。构造时从 storage 恢复，每次变更后同步写入。默认 storage 为 `memory` 单例；实际键名为 `${namespace}:${key}`，默认 namespace 为 `PersistentBuffer`。
+面向至少一次投递的 storage 发件箱。构造函数接收固定、已经完成作用域隔离的 `MomoStorage<string>`；物理 key 前缀、持久化方式和远程访问都由 storage adapter 负责。构造过程不访问存储，首次操作才延迟恢复当前快照，所有操作按调用顺序串行。
 
-“持久”指相对于所注入 storage 的持久性。Bun 中采用默认 `memory` 时仍是进程内缓冲，不跨重启或多进程共享。
+`append()` 先写入编码记录，再接纳解码后的快照。`peek()` 返回值和一份不透明的确认回执。`ack()` 按回执精确删除本批观察到的记录，因此延迟到达的旧确认不会误删后来追加的数据。重复确认保持幂等。`clear()` 删除当前实例可见的全部记录。
+
+多个实例可以向同一个 outbox 追加而不互相覆盖，也可能恢复并投递同一条记录，因此消费方必须容忍重复。每个实例使用自己的快照。多个实例写入的记录在恢复时顺序稳定，但可能与实际写入时间顺序不同。
+
+值默认经 `JSON.stringify` 序列化，再由 `JSON.parse` 还原。可以单独提供 `stringify` 或 `parse`。需要校验记录结构时，在 `parse` 中检查字段并在校验失败时抛错。storage 和编解码函数不应回调并等待同一个 outbox，否则会等待当前占用操作队列的调用而形成循环等待。
+
+序列化、解析和存储错误会以原始错误拒绝遇到错误的操作。失败的延迟恢复不会被缓存：下一个排队操作会重新恢复；一旦恢复成功，实例保持已初始化，后续操作继续使用本地快照。恢复时若有记录解析失败，默认会拒绝当前操作。设置 `strict: false` 会删除无效记录并继续恢复；存储读取、写入和清理错误始终向调用方传播。
 
 ```ts
-interface PersistentBufferOptions {
-  key: string;
-  namespace?: string;
-  storage?: Realizable<Storage>;
+interface PersistentOutboxOptions<T> {
+  storage: MomoStorage<string>;
+  parse?: (raw: string) => T;
+  stringify?: (value: T) => string | undefined;
+  strict?: boolean;
 }
 
-class PersistentBuffer<T> {
-  constructor(options: PersistentBufferOptions);
+interface OutboxBatch<T> {
+  readonly values: readonly T[];
+}
 
-  readonly key: string;
-  get size(): number;
+class PersistentOutbox<T> {
+  constructor(options: PersistentOutboxOptions<T>);
 
-  push(...args: T[]): void;
-  peekAll(): T[];
-  drain(count: number): void;
-  clear(): void;
+  size(): Promise<number>;
+  append(value: T): Promise<T>;
+  peek(limit?: number): Promise<OutboxBatch<T>>;
+  ack(batch: OutboxBatch<T>): Promise<void>;
+  clear(): Promise<void>;
 }
 ```
 
 | 方法 | 说明 |
 | --- | --- |
-| `push(...args)` | 追加元素到末尾 |
-| `peekAll()` | 返回所有元素的副本 |
-| `drain(count)` | 从头部移除 `count` 个已消费元素；超出大小时等效 `clear()` |
-| `clear()` | 清空缓冲区 |
-
-storage 损坏或写入失败时静默降级，不影响内存中的核心操作。
+| `append(value)` | 编码、持久化、追加并返回一份规范化解码快照 |
+| `peek(limit)` | 读取最早的可见记录，并返回不透明的确认回执 |
+| `ack(batch)` | 幂等确认 `batch` 精确表示的记录 |
+| `size()` | 读取当前实例可见的记录数 |
+| `clear()` | 删除当前实例可见的全部记录 |
 
 ```ts
-import { PersistentBuffer } from '@momots/host/persistent';
-import { MemoryStorage } from '@momots/host/storage';
+import { PersistentOutbox } from '@momots/host/persistent';
+import type { MomoStorage } from '@momots/host/storage';
 
-const buf = new PersistentBuffer<number>({ key: 'events', storage: new MemoryStorage() });
-buf.push(1, 2, 3);
-buf.peekAll(); // => [1, 2, 3]
-buf.drain(2);  // 丢弃最早的 2 个，剩 [3]
+const records = new Map<string, string>();
+const storage: MomoStorage<string> = {
+  entries: () => [...records.entries()],
+  get: (key) => records.get(key) ?? null,
+  set: (key, value) => void records.set(key, value),
+  del: (key) => void records.delete(key),
+};
+
+const outbox = new PersistentOutbox<number>({ storage });
+await outbox.append(1);
+await outbox.append(2);
+await outbox.append(3);
+const batch = await outbox.peek(2);
+batch.values; // => [1, 2]
+await outbox.ack(batch);
+(await outbox.peek()).values; // => [3]
 ```
 
 ## 二进制编解码
@@ -762,7 +777,7 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer>;
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `hex` | `string` | 偶数长度的 hex 字符串 |
+| `hex` | `string` | 可带 `0x` 前缀的非空偶数长度 hex 字符串 |
 
 | 返回 | 说明 |
 | --- | --- |
@@ -775,6 +790,36 @@ import { bytesToHex, hexToBytes } from '@momots/host/buffer';
 
 bytesToHex(new Uint8Array([0, 15, 255])); // => '000fff'
 Array.from(hexToBytes('010203'));         // => [1, 2, 3]
+```
+
+### AESCodec&lt;T&gt;
+
+使用 AES-GCM 序列化并加密业务值。key 解析为十六进制编码的 16、24 或 32 字节 AES 原始密钥。每次编码使用新的 96-bit IV，payload 格式为带版本的 `v1:<iv>,<ciphertext>`。
+
+```ts
+class AESCodec<T> {
+  constructor(options: {
+    key: Promise<string> | (() => Promise<string>);
+    stringify: (value: T) => string;
+    parse: (value: string) => T;
+  });
+
+  encode(value: T): Promise<string>;
+  decode(code: string): Promise<T>;
+}
+```
+
+```ts
+import { AESCodec } from '@momots/host/buffer';
+
+const codec = new AESCodec<{ name: string }>({
+  key: Promise.resolve('00112233445566778899aabbccddeeff'),
+  stringify: JSON.stringify,
+  parse: (value) => JSON.parse(value) as { name: string },
+});
+
+const encrypted = await codec.encode({ name: 'Momo' });
+await codec.decode(encrypted); // => { name: 'Momo' }
 ```
 
 ## CSS 颜色
@@ -1002,32 +1047,6 @@ await toCurl('https://api.example.com/users', {
 //   -X 'POST' \
 //   -H 'content-type: application/json' \
 //   --data-raw '{"name":"Momo"}'
-```
-
-## 滚动定位
-
-子路径：`nearest`
-
-### nearestScrollable
-
-从某元素向上递归查找最近的可滚动祖先。
-
-```ts
-function nearestScrollable(element: unknown): HTMLElement | undefined;
-```
-
-| 参数 | 类型 | 说明 |
-| --- | --- | --- |
-| `element` | `unknown` | 起始 DOM 元素 |
-
-| 返回 | 说明 |
-| --- | --- |
-| `HTMLElement \| undefined` | 最近可滚动祖先；找不到时 `undefined` |
-
-```ts
-import { nearestScrollable } from '@momots/host/nearest';
-
-nearestScrollable(el)?.scrollTo({ top: 0 });
 ```
 
 ## 浏览器指纹

@@ -44,14 +44,14 @@ import { projection } from "@momots/host/fingerprint";
 | `buffer` | 完整 | 完整 | 使用 Web Platform 的 `Blob`、Base64 与 typed array |
 | `fetch` | 完整 | 完整 | 使用 Bun 原生 Fetch API |
 | `storage` | 完整 | 降级 | 默认使用进程内 `MemoryStorage`，不派发 `StorageEvent` |
-| `persistent` | 完整 | 降级 | 默认仅在当前进程内保留，不跨重启或进程共享 |
+| `persistent` | 完整 | 完整 | 通过注入的 `Storage` 持久化，持久性由该后端决定 |
 | `css/to-rgb` | 完整 | 完整 | 纯字符串解析，不依赖 DOM |
 | `css/to-css-variable` | 完整 | 不可用 | 无 DOM 时返回 `initial` 或 `undefined` |
 | `canvas` | 完整 | 不可用 | 无 Canvas 时 `measureText` 返回 `undefined` |
 | `truncated` | 完整 | 降级 | 无 Canvas 时返回原文 |
 | `fingerprint` | 浏览器语义 | 宿主语义 | 标识 Bun 宿主/进程，不是请求方访客指纹 |
 | Web API 守卫 | 完整 | 完整 | 可判断 `Blob`、Stream、`FormData`、buffer 等对象 |
-| DOM 守卫与 `nearest` | 完整 | 不可用 | 无 DOM 时返回 `false` 或 `undefined` |
+| DOM 守卫 | 完整 | 不可用 | 无 DOM 时返回 `false` |
 | UA 守卫 | 完整 | 显式输入时完整 | 应传入请求 UA；默认 UA 描述的是 Bun 服务自身 |
 
 因此，Bun 服务可以直接使用 `buffer`、`fetch`、`css/to-rgb` 和 Web API 守卫；存储模块需要接受进程内降级或显式注入外部 `Storage`；DOM、Canvas 与访客指纹能力应留在浏览器端。
@@ -61,14 +61,13 @@ import { projection } from "@momots/host/fingerprint";
 | 主题        | 子路径        | 代表 API                                       |
 | ----------- | ------------- | ---------------------------------------------- |
 | 守卫        | `guard/is-*`  | `isMobile`、`isElement`、`isCSSStyleRule`、`isBlob`、`isSSR` … |
-| 存储        | `storage`     | `Storagefy`、`StoragefyAsync`、`MemoryStorage` |
-| 缓冲区      | `persistent`  | `PersistentBuffer`                             |
+| 存储        | `storage`     | `Storagefy`、`StoragefyCodec`、`MemoryStorage` |
+| 发件箱       | `persistent`  | `PersistentOutbox`                             |
 | 二进制      | `buffer`      | `bytesToHex`、`hexToBytes`、`blobToBytes`      |
 | CSS         | `css/*`       | `toRGB`、`toCSSVariable`、`toCSSRGBVariable`   |
 | Canvas      | `canvas`      | `measureText`                                  |
 | 文本截断    | `truncated`   | `truncated`                                    |
 | 请求        | `fetch`       | `toCurl`                                       |
-| 滚动        | `nearest`     | `nearestScrollable`                            |
 | 指纹        | `fingerprint` | `projection`                                   |
 
 接下来可以查阅 [向导](/docs/host/guide) 了解每个 API，或阅读 [示例](/docs/host/examples) 获取可复制片段。
