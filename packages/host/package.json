@@ -53,8 +53,8 @@
       "import": "./dist/memoize.js"
     },
     "./persistent": {
-      "types": "./dist/persistent.d.ts",
-      "import": "./dist/persistent.js"
+      "types": "./dist/persistent/index.d.ts",
+      "import": "./dist/persistent/index.js"
     },
     "./storage": {
       "types": "./dist/storage/index.d.ts",
@@ -80,6 +80,9 @@
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "types": "tsc --project tsconfig.build.json",
     "prepack": "bun run build && bun run test && bun run typecheck:spec"
+  },
+  "dependencies": {
+    "nanoid": "^3.3.15"
   },
   "devDependencies": {
     "@momots/cli": "workspace:*"
