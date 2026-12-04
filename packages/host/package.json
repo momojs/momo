@@ -21,8 +21,8 @@
       "import": "./dist/buffer/index.js"
     },
     "./canvas": {
-      "types": "./dist/canvas.d.ts",
-      "import": "./dist/canvas.js"
+      "types": "./dist/canvas/core.d.ts",
+      "import": "./dist/canvas/core.js"
     },
     "./css/*": {
       "types": "./dist/css/*.d.ts",
@@ -48,10 +48,6 @@
       "types": "./dist/hexid.d.ts",
       "import": "./dist/hexid.js"
     },
-    "./nearest": {
-      "types": "./dist/nearest.d.ts",
-      "import": "./dist/nearest.js"
-    },
     "./persistent": {
       "types": "./dist/persistent.d.ts",
       "import": "./dist/persistent.js"
@@ -61,8 +57,8 @@
       "import": "./dist/storage.js"
     },
     "./truncated": {
-      "types": "./dist/truncated.d.ts",
-      "import": "./dist/truncated.js"
+      "types": "./dist/canvas/truncated.d.ts",
+      "import": "./dist/canvas/truncated.js"
     }
   },
   "files": [

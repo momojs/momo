@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 const contextKey = Symbol.for('@momots/canvas-context');
-const contextPath = require.resolve('./shared/canvas-context');
-const canvasPath = require.resolve('./canvas');
+const contextPath = require.resolve('./context');
+const canvasPath = require.resolve('./core');
 const originalGlobals = new Map<PropertyKey, PropertyDescriptor | undefined>();
 const originalModules = new Map<string, (typeof require.cache)[string]>();
 
@@ -31,7 +31,7 @@ afterEach(() => {
   originalModules.clear();
 });
 
-const loadCanvas = (): Promise<typeof import('./canvas')> => import(canvasPath);
+const loadCanvas = (): Promise<typeof import('./core')> => import(canvasPath);
 
 function createContext() {
   return {

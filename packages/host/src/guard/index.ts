@@ -25,6 +25,7 @@ export * from './is-scrollable';
 export * from './is-shared-array-buffer';
 export * from './is-ssr';
 export * from './is-storage';
+export * from './is-svg-element';
 export * from './is-text-area-element';
 export * from './is-touch-device';
 export * from './is-uint8-array';

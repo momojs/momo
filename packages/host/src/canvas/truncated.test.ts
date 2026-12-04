@@ -12,9 +12,10 @@ import type { TruncatedParams } from './truncated';
 
 const contextKey = Symbol.for('@momots/canvas-context');
 const segmenterKey = Symbol.for('@momots/truncated-segmenter');
-const contextPath = require.resolve('./shared/canvas-context');
-const canvasPath = require.resolve('./canvas');
+const contextPath = require.resolve('./context');
+const canvasPath = require.resolve('./core');
 const truncatedPath = require.resolve('./truncated');
+const hostPath = require.resolve('../index');
 const originalGlobals = new Map<PropertyKey, PropertyDescriptor | undefined>();
 const originalModules = new Map<string, (typeof require.cache)[string]>();
 
@@ -24,7 +25,7 @@ beforeEach(() => {
     Reflect.deleteProperty(globalThis, key);
   }
   // Reload the modules so each environment uses a fresh canvas context.
-  for (const path of [contextPath, canvasPath, truncatedPath]) {
+  for (const path of [contextPath, canvasPath, truncatedPath, hostPath]) {
     originalModules.set(path, require.cache[path]);
     Reflect.deleteProperty(require.cache, path);
   }
@@ -45,6 +46,7 @@ afterEach(() => {
 
 const loadTruncated = (): Promise<typeof import('./truncated')> =>
   import(truncatedPath);
+const loadHost = (): Promise<typeof import('../index')> => import(hostPath);
 
 function createContext() {
   return {
@@ -118,6 +120,24 @@ describe('truncated', () => {
     const { truncated } = await loadTruncated();
 
     expect(truncated('abcdef', { width: 10 })).toBe('abcdef');
+  });
+
+  test('imports the root entry and preserves text without Intl.Segmenter', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter');
+    installBrowser(createContext());
+    Object.defineProperty(Intl, 'Segmenter', {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      const { truncated } = await loadHost();
+
+      expect(truncated('abcdef', { width: 40 })).toBe('abcdef');
+    } finally {
+      if (descriptor) Object.defineProperty(Intl, 'Segmenter', descriptor);
+      else Reflect.deleteProperty(Intl, 'Segmenter');
+    }
   });
 
   const cases: {

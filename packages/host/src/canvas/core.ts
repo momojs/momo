@@ -1,8 +1,8 @@
 import { compact } from '@momots/core';
 import { isString } from 'remeda';
 
-import { isSSR } from './guard';
-import { ctx } from './shared/canvas-context';
+import { isSSR } from '../guard/is-ssr';
+import { ctx } from './context';
 
 export function toFontStyleString(el: HTMLElement) {
   const cs = window.getComputedStyle(el);

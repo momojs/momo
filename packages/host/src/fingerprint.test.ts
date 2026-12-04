@@ -2,14 +2,11 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { projection } from './fingerprint';
 
-const originalAudio = Object.getOwnPropertyDescriptor(
-  globalThis,
-  'AudioContext',
-);
+const original = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
 
 afterEach(() => {
-  if (originalAudio) {
-    Object.defineProperty(globalThis, 'AudioContext', originalAudio);
+  if (original) {
+    Object.defineProperty(globalThis, 'AudioContext', original);
   } else {
     Reflect.deleteProperty(globalThis, 'AudioContext');
   }

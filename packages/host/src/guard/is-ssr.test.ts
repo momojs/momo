@@ -5,6 +5,7 @@ import { isAndroidWeb } from './is-android-web';
 import { isCSSStyleRule } from './is-css-style-rule';
 import { isElement } from './is-element';
 import { isHTMLElement } from './is-html-element';
+import { isSVGElement } from './is-svg-element';
 import { isIOS } from './is-ios';
 import { isIOSWeb } from './is-ios-web';
 import { isLocalhost } from './is-localhost';
@@ -39,5 +40,6 @@ describe('host environment guards', () => {
     expect(isCSSStyleRule({})).toBe(false);
     expect(isElement({})).toBe(false);
     expect(isHTMLElement({})).toBe(false);
+    expect(isSVGElement({})).toBe(false);
   });
 });
