@@ -53,8 +53,8 @@
       "import": "./dist/persistent.js"
     },
     "./storage": {
-      "types": "./dist/storage.d.ts",
-      "import": "./dist/storage.js"
+      "types": "./dist/storage/index.d.ts",
+      "import": "./dist/storage/index.js"
     },
     "./truncated": {
       "types": "./dist/canvas/truncated.d.ts",

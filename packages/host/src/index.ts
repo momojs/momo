@@ -42,4 +42,7 @@ export * from './guard/is-wechat';
 export * from './guard/is-wechat-web';
 export * from './hexid';
 export * from './persistent';
-export * from './storage';
+export * from './storage/memory';
+export * from './storage/momo';
+export * from './storage/storage';
+export * from './storage/storagefy-codec';
