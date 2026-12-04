@@ -1,6 +1,6 @@
 import { isNumber, isString, merge, values } from 'remeda';
 
-import { isHexString } from '../guard/is-hex-string';
+import { isHexColorString } from '../guard/is-hex-color-string';
 import type { RGBColor } from './types';
 
 type RGBPart = Pick<RGBColor, 'red' | 'green' | 'blue' | 'alpha'>;
@@ -362,15 +362,15 @@ export function toRGB(val?: string): RGBColor | null {
   };
 
   const res = (() => {
-    if (isHexString(source)) {
+    if (isHexColorString(source)) {
       return parse.hex(source);
     }
 
     if (source === 'transparent') {
       return {
         red: 0,
-        green: 0,
         blue: 0,
+        green: 0,
         alpha: 0,
       };
     }

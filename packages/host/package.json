@@ -17,8 +17,8 @@
       "import": "./dist/index.js"
     },
     "./buffer": {
-      "types": "./dist/buffer.d.ts",
-      "import": "./dist/buffer.js"
+      "types": "./dist/buffer/index.d.ts",
+      "import": "./dist/buffer/index.js"
     },
     "./canvas": {
       "types": "./dist/canvas.d.ts",
@@ -43,6 +43,10 @@
     "./guard/*": {
       "types": "./dist/guard/*.d.ts",
       "import": "./dist/guard/*.js"
+    },
+    "./hexid": {
+      "types": "./dist/hexid.d.ts",
+      "import": "./dist/hexid.js"
     },
     "./nearest": {
       "types": "./dist/nearest.d.ts",

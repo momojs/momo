@@ -9,6 +9,7 @@ export * from './is-buffer-source';
 export * from './is-css-style-rule';
 export * from './is-element';
 export * from './is-form-data';
+export * from './is-hex-color-string';
 export * from './is-hex-string';
 export * from './is-html-element';
 export * from './is-input-element';

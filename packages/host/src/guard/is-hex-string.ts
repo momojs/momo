@@ -1,13 +1,11 @@
 /**
- * #RGB        // 三值语法
- * #RGBA       // 四值语法
- * #RRGGBB     // 六值语法
- * #RRGGBBAA   // 八值语法
- * @param val
- * @returns
+ * 判断字符串是否为非空十六进制字节串，可带 `0x` 前缀。
+ *
+ * @param val 待判断的字符串。
+ * @returns 去掉可选前缀后由一个或多个完整字节组成时返回 `true`。
+ * @example
+ * isHexString('0xCAFE'); // true
  */
 export function isHexString(val: string): boolean {
-  return /^#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})$/.test(
-    val,
-  );
+  return /^(?:0x)?(?:[0-9a-f]{2})+$/i.test(val);
 }
