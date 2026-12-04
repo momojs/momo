@@ -1,6 +1,6 @@
 {
   "name": "@momots/host",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.3",
   "description": "Web Platform utilities for storage, binary data, Fetch, CSS, and DOM APIs.",
   "keywords": [
     "momots",
@@ -79,7 +79,8 @@
     "typecheck:spec": "tsc --noEmit --project tsconfig.spec.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "types": "tsc --project tsconfig.build.json",
-    "prepack": "bun run build && bun run test && bun run typecheck:spec"
+    "prepack": "bun run build && bun run test && bun run typecheck:spec",
+    "publish:beta": "npm publish --access public --tag beta"
   },
   "dependencies": {
     "nanoid": "^3.3.15"
