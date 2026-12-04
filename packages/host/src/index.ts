@@ -41,6 +41,7 @@ export * from './guard/is-url-search-params';
 export * from './guard/is-wechat';
 export * from './guard/is-wechat-web';
 export * from './hexid';
+export * from './memoize';
 export * from './persistent';
 export * from './storage/memory';
 export * from './storage/momo';

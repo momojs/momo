@@ -48,6 +48,10 @@
       "types": "./dist/hexid.d.ts",
       "import": "./dist/hexid.js"
     },
+    "./memoize": {
+      "types": "./dist/memoize.d.ts",
+      "import": "./dist/memoize.js"
+    },
     "./persistent": {
       "types": "./dist/persistent.d.ts",
       "import": "./dist/persistent.js"
