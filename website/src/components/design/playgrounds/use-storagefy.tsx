@@ -2,14 +2,12 @@
 
 import { useMemo, useState } from 'react';
 
+import { MemoryStorage, Storagefy } from '@momots/host/storage';
+
 import { useSiteTranslations } from '@/lib/site-translations';
 
 import { Button } from '../../../../../packages/design/src/components/button';
 import { useStoragefy } from '../../../../../packages/design/src/hooks/use-storagefy';
-import {
-  MemoryStorage,
-  Storagefy,
-} from '../../../../../packages/host/dist/storage';
 import { NumberControl, PlaygroundFrame, SelectControl } from './shared';
 
 export function UseStoragefyPlayground() {

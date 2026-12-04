@@ -53,7 +53,11 @@ function mountFixture() {
   const objectValues: ({ count: number } | null)[] = [];
   const hydrationValues: (number | null)[] = [];
   const errors: string[] = [];
-  let options = { index: 0, mounted: true, expires: 0 };
+  let options: {
+    index: number;
+    mounted: boolean;
+    expires?: number | null;
+  } = { index: 0, mounted: true, expires: 0 };
 
   function Counter({
     id,
@@ -62,7 +66,7 @@ function mountFixture() {
   }: {
     id: string;
     cell: Storagefy<number>;
-    expires: number;
+    expires?: number | null;
   }) {
     const [value, setValue] = useStoragefy(cell, { expires });
     return (
@@ -129,7 +133,7 @@ function mountFixture() {
     render,
     set(index: number, value: number | null) {
       flushSync(() =>
-        value === null ? cells[index]!.remove() : cells[index]!.set(value),
+        value === null ? cells[index]!.del() : cells[index]!.set(value),
       );
     },
     setObject(count: number) {

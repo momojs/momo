@@ -191,9 +191,10 @@ while preserving callback cleanup functions. Both also have individual entry poi
 value recorded by the most recent completed effect. See their hook pages for
 measurement constraints and render timing.
 
-`useStoragefy` subscribes to a synchronous `Storagefy` item and returns its value
-or `null`, plus an event-handler-safe setter. Functional updates read the latest
-stored value; `null` removes the item. The former `initial` option is removed:
+`useStoragefy` subscribes to a synchronous `Storagefy` item and returns its
+deeply readonly value or `null`, plus an event-handler-safe setter. Functional
+updates read the latest deeply readonly stored value; `null` removes the item.
+The former `initial` option is removed:
 apply display defaults with `value ?? fallback`. SSR and initial hydration use
 an isolated empty `MemoryStorage`, then the client reads the configured storage.
 It also supports `@momots/design/hooks/use-storagefy` as an individual entry.

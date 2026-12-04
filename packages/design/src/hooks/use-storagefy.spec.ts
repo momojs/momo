@@ -84,7 +84,7 @@ test('switches key and storage without retaining the old subscription or mixing 
   });
 });
 
-test('object snapshots remain stable across unrelated renders and unchanged writes', async ({
+test('object values remain stable across unrelated renders and change after writes', async ({
   page,
 }) => {
   const result = await page.evaluate(() => {
@@ -93,7 +93,6 @@ test('object snapshots remain stable across unrelated renders and unchanged writ
     const first = api.objectValues.at(-1);
     const commits = api.objectValues.length;
     api.render();
-    api.setObject(1);
     const stable =
       first === api.objectValues.at(-1) && commits === api.objectValues.length;
     api.setObject(2);
@@ -125,13 +124,15 @@ test('native events from another document handle set, removal and clear', async 
     const key = window.storagefyFixture.cells[0]!.key;
     const values: (string | null)[] = [];
     const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
-    area.setItem(key, JSON.stringify({ value: 7, expired: null }));
+    const record = (value: number) =>
+      JSON.stringify({ version: 1, value, ttl: null, utime: Date.now() });
+    area.setItem(key, record(7));
     await pause();
     values.push(document.getElementById('value')!.textContent);
     area.removeItem(key);
     await pause();
     values.push(document.getElementById('value')!.textContent);
-    area.setItem(key, JSON.stringify({ value: 8, expired: null }));
+    area.setItem(key, record(8));
     await pause();
     area.clear();
     await pause();
@@ -198,7 +199,8 @@ test('expires applies only on writes and expiration becomes visible on the next 
       beforeRead,
       afterRead,
       next: next.value,
-      renewed: next.expired > Date.now() + 50000,
+      renewed:
+        next.ttl === 60 && next.utime + next.ttl * 1000 > Date.now() + 50000,
     };
   });
   expect(result).toEqual({
@@ -208,6 +210,32 @@ test('expires applies only on writes and expiration becomes visible on the next 
     next: 12,
     renewed: true,
   });
+});
+
+test('inherits omitted expiry and clears it with null', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const api = window.storagefyFixture;
+    const write = async () => {
+      document.getElementById('value-increment')!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return JSON.parse(localStorage.getItem(api.cells[0]!.key)!);
+    };
+
+    api.render({ expires: 60 });
+    const initial = await write();
+    api.render({ expires: undefined });
+    const inherited = await write();
+    api.render({ expires: null });
+    const cleared = await write();
+
+    return {
+      initial: initial.ttl,
+      inherited: inherited.ttl,
+      cleared: cleared.ttl,
+    };
+  });
+
+  expect(result).toEqual({ initial: 60, inherited: 60, cleared: null });
 });
 
 test('write failures propagate without publishing a successful update', async ({

@@ -17,7 +17,7 @@ The two subscribers use separate `Storagefy` instances sharing one memory store 
 | Initial state or deleted record | Stored value is `null`; the UI shows the configured fallback |
 | +1 twice consecutively | Each update reads the latest value; the default display fallback `10` becomes `12` |
 | Switch to another key and back | Keys remain independent and the original value is retained |
-| Write with expiry `3`, wait 3 seconds, then reread the snapshot | The next read discovers expiry and returns `null`; no automatic expiry notification |
+| Write with expiry `3`, wait 3 seconds, then reread the value | The next read discovers expiry and returns `null`; no automatic expiry notification |
 
 The demo creates independent `MemoryStorage` per mount and resets on reload. Browser persistence and cross-document synchronization are covered below.
 
@@ -73,10 +73,10 @@ Functional updates are synchronous read-then-write operations, not atomic transa
 
 `Storagefy` instances sharing the **same underlying storage instance and key** receive the same changes. Identical keys in `localStorage`, `sessionStorage`, or different `MemoryStorage` instances are independent.
 
-- In the current page, `Storagefy.set()`, `remove()`, `expire()`, and `Storagefy.clear()` synchronously notify subscribers, including memory storage.
+- In the current page, `Storagefy.set()`, `del()`, `expire()`, and `Storagefy.clear()` synchronously notify subscribers, including memory storage.
 - Native browser `storage` events receive changes from other documents, filtered by `storageArea` and key. Native `clear()` events with `key === null` also reread the current entry.
 - Native `localStorage` events reach other same-origin documents sharing storage; `sessionStorage` propagation depends on browser session and top-level browsing context.
-- Calling native `setItem()`, `removeItem()`, or `clear()` directly in the current page does not notify that page. Modify through `Storagefy` or explicitly call `Storagefy.dispatch(key, newValue, oldValue, storageArea)` afterward.
+- Calling native `setItem()`, `removeItem()`, or `clear()` directly in the current page does not notify that page. Modify through `Storagefy` when current-page subscribers must update.
 
 Do not write storage during render. Subscriptions reflect completed storage changes; they do not hold pending React application state.
 
@@ -104,11 +104,11 @@ function Draft({ documentId }: { documentId: string }) {
 }
 ```
 
-A new instance's snapshot is read during the current render and its subscription replaces the old one at commit. Unmounting unsubscribes. With a `() => Storage` resolver, keep underlying storage stable during an instance's subscription; create a new `Storagefy` when changing storage areas.
+A new instance's value is read during the current render and its subscription replaces the old one at commit. Unmounting unsubscribes. With a `() => Storage` resolver, keep underlying storage stable during an instance's subscription; create a new `Storagefy` when changing storage areas.
 
-## Object snapshots and expiry
+## Object values and expiry
 
-Unchanged raw storage retains the same object snapshot reference, avoiding repeated JSON decoding and rerender loops. Treat snapshots as read-only; return new objects through the setter when updating.
+Unchanged raw storage retains the same decoded object reference, avoiding repeated JSON decoding and rerender loops. Treat object values as read-only; return new objects through the setter when updating. A write creates a new record and may therefore produce a new object reference even when the business value is unchanged.
 
 ```tsx
 const [value, setValue] = useStoragefy(counter, {
@@ -119,15 +119,15 @@ const [value, setValue] = useStoragefy(counter, {
 const increment = () => setValue((previous) => (previous ?? 0) + 1);
 ```
 
-`expires` is in seconds and may be a function evaluated on each write. Omitted or `0` means no expiry; negatives make the value expired on its next read. Changing the hook's `expires` does not modify existing entries; use `cell.expire(seconds)` to change their deadline.
+`expires` is in seconds and may be a function evaluated on each write. Omitting it inherits the entry's current TTL; `null` or `0` clears the TTL; a positive finite number replaces it. Changing the hook's `expires` does not modify an entry until the next setter call; use `cell.expire(seconds)` to change its deadline immediately.
 
-The hook has **no expiry timer**: expiration alone does not rerender; the next snapshot read returns `null`. Renders and storage notifications recheck expiry. Snapshot reads do not delete expired or damaged entries. `Storagefy.get()` retains read-time cleanup, and setters call it before updates.
+The hook has **no expiry timer**: expiration alone does not rerender; the next read returns `null`. Renders and storage notifications recheck expiry. Reads do not delete expired entries, while malformed records propagate their parsing error; call `cell.prune()` when expired or malformed records should be removed.
 
 ## SSR and hydration
 
 Server rendering and initial client hydration use an empty `MemoryStorage` isolated per hook mount, returning `null`. During this period, the supplied instance's browser-storage resolver is not evaluated and `localStorage` is not accessed.
 
-After hydration, the hook reads the supplied instance's actual value and subscribes. Client-only mounts read actual values directly. Memory snapshots are never written back to the browser, never overwrite saved data, and are not shared across server requests.
+After hydration, the hook reads the supplied instance's actual value and subscribes. Client-only mounts read actual values directly. Server-memory values are never written back to the browser, never overwrite saved data, and are not shared across server requests.
 
 Prefilled server data in the supplied instance is not used as the hydration initial value. Pass server application data separately through page props or another mechanism.
 
@@ -135,20 +135,20 @@ Prefilled server data in the supplied instance is not used as the hydration init
 
 ```ts
 interface UseStoragefyOptions {
-  expires?: number | (() => number);
+  expires?: number | null | (() => number | null);
 }
 
 type StoragefyUpdater<T> =
   | T
   | null
-  | ((previous: T | null) => T | null);
+  | ((previous: ReadonlyDeep<T> | null) => T | null);
 
 type StoragefySetter<T> = (value: StoragefyUpdater<T>) => void;
 
 function useStoragefy<T>(
   storage: Storagefy<T>,
   options?: UseStoragefyOptions,
-): readonly [T | null, StoragefySetter<T>];
+): readonly [ReadonlyDeep<T> | null, StoragefySetter<T>];
 ```
 
-Only synchronous `Storagefy` is accepted, not `StoragefyAsync`.
+Only synchronous `Storagefy` is accepted.

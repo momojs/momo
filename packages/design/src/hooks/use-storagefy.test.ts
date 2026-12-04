@@ -1,5 +1,8 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 
+import type { Realizable } from '@momots/core';
+import type { ReadonlyDeep } from 'type-fest';
+
 import type {
   StoragefySetter,
   StoragefyUpdater,
@@ -7,14 +10,19 @@ import type {
   useStoragefy,
 } from './use-storagefy';
 
-test('exposes nullable storage values and an updater with an explicit previous value', () => {
-  expectTypeOf<ReturnType<typeof useStoragefy<number>>>().toEqualTypeOf<
-    readonly [number | null, StoragefySetter<number>]
+test('exposes deeply readonly storage values and updater snapshots', () => {
+  type State = { nested: { count: number }; labels: string[] };
+
+  expectTypeOf<ReturnType<typeof useStoragefy<State>>>().toEqualTypeOf<
+    readonly [ReadonlyDeep<State> | null, StoragefySetter<State>]
   >();
-  expectTypeOf<StoragefyUpdater<number>>().toEqualTypeOf<
-    number | null | ((previous: number | null) => number | null)
+  expectTypeOf<StoragefyUpdater<State>>().toEqualTypeOf<
+    State | null | ((previous: ReadonlyDeep<State> | null) => State | null)
   >();
   expectTypeOf<keyof UseStoragefyOptions>().toEqualTypeOf<'expires'>();
+  expectTypeOf<UseStoragefyOptions['expires']>().toEqualTypeOf<
+    Realizable<number | null> | undefined
+  >();
 });
 
 test('SSR uses an isolated empty MemoryStorage without resolving browser storage', async () => {

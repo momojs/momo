@@ -3,14 +3,18 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { Realizable } from '@momots/core';
 import { realize } from '@momots/core';
 import { MemoryStorage, Storagefy } from '@momots/host/storage';
+import type { ReadonlyDeep } from 'type-fest';
 
 export interface UseStoragefyOptions {
-  /** 每次写入时计算的过期秒数；省略或 0 表示不过期。 */
-  expires?: Realizable<number>;
+  /** 每次写入时计算的过期秒数；省略时继承，`null` / `0` 清除。 */
+  expires?: Realizable<number | null>;
 }
 
-/** 更新函数读取写入时最新的存储值；null 表示删除。 */
-export type StoragefyUpdater<T> = T | null | ((previous: T | null) => T | null);
+/** 更新函数读取写入时最新的深度只读存储值；null 表示删除。 */
+export type StoragefyUpdater<T> =
+  | T
+  | null
+  | ((previous: ReadonlyDeep<T> | null) => T | null);
 
 export type StoragefySetter<T> = (value: StoragefyUpdater<T>) => void;
 
@@ -21,7 +25,7 @@ export type StoragefySetter<T> = (value: StoragefyUpdater<T>) => void;
  *
  * @param storage 要订阅的同步存储项；更换实例会重新读取并替换订阅。
  * @param options 每次非 null 写入使用的过期配置。
- * @returns 存储值或 null，以及可从交互事件调用的 setter。
+ * @returns 深度只读的存储值或 null，以及可从交互事件调用的 setter。
  * @example
  * const [value, setValue] = useStoragefy(counter);
  * const displayed = value ?? 10;
@@ -30,7 +34,7 @@ export type StoragefySetter<T> = (value: StoragefyUpdater<T>) => void;
 export function useStoragefy<T>(
   storage: Storagefy<T>,
   { expires }: UseStoragefyOptions = {},
-): readonly [T | null, StoragefySetter<T>] {
+): readonly [ReadonlyDeep<T> | null, StoragefySetter<T>] {
   // Isolate the empty server snapshot per mount; never resolve a browser-only
   // storage factory while rendering on the server or hydrating its markup.
   const server = useMemo(
@@ -41,16 +45,16 @@ export function useStoragefy<T>(
     (notify: () => void) => storage.subscribe(notify),
     [storage],
   );
-  const getSnapshot = useCallback(() => storage.snapshot, [storage]);
-  const getServerSnapshot = useCallback(() => server.snapshot, [server]);
+  const getSnapshot = useCallback(() => storage.get(), [storage]);
+  const getServerSnapshot = useCallback(() => server.get(), [server]);
   const value = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const setValue = useCallback<StoragefySetter<T>>(
     (updater) => {
       const next = realize(updater, storage.get());
       if (next === null) {
-        storage.remove();
+        storage.del();
       } else {
-        storage.set(() => next, realize(expires));
+        storage.set(next, realize(expires));
       }
     },
     [storage, expires],
