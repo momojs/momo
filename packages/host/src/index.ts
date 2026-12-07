@@ -45,5 +45,6 @@ export * from './memoize';
 export * from './persistent';
 export * from './storage/memory';
 export * from './storage/momo';
+export * from './storage/sequence';
 export * from './storage/storagefy';
 export * from './storage/storagefy-codec';

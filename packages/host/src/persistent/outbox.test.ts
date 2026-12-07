@@ -1,6 +1,10 @@
 import { describe, expect, expectTypeOf, spyOn, test } from 'bun:test';
 
-import type { MomoStorage } from '../storage';
+import type {
+  SequenceStorage,
+  SequenceStorageEntry,
+  SequenceStorageRange,
+} from '../storage/sequence';
 import type { OutboxBatch } from './outbox';
 import { PersistentOutbox } from './outbox';
 
@@ -10,15 +14,46 @@ function parseNumber(raw: string): number {
   throw new TypeError('invalid number');
 }
 
-function createStorage(initial: ReadonlyMap<string, string> = new Map()) {
-  const records = new Map(initial);
-  const storage: MomoStorage<string> = {
-    entries: () => [...records.entries()],
-    get: (key) => records.get(key) ?? null,
-    set: (key, value) => void records.set(key, value),
-    del: (key) => void records.delete(key),
+function createStorage(initial: readonly string[] = []) {
+  const records = new Map<string, string>();
+  const history: string[] = [];
+  let sequence = 0;
+
+  const append = (value: string) => {
+    sequence += 1;
+    const id = `sequence-${sequence}`;
+    history.push(id);
+    records.set(id, value);
+    return id;
   };
-  return { records, storage };
+
+  for (const value of initial) append(value);
+
+  const storage: SequenceStorage<string> = {
+    append,
+    range: ({ after, limit }: SequenceStorageRange = {}) => {
+      if (limit === 0) return [];
+
+      const index = after === undefined ? -1 : history.indexOf(after);
+      if (after !== undefined && index === -1) {
+        throw new TypeError(`unknown cursor: ${after}`);
+      }
+
+      const entries: SequenceStorageEntry<string>[] = [];
+      for (const id of history.slice(index + 1)) {
+        const value = records.get(id);
+        if (value === undefined) continue;
+        entries.push({ id, value });
+        if (limit !== undefined && entries.length === limit) break;
+      }
+      return entries;
+    },
+    del: (id) => void records.delete(id),
+    size: () => records.size,
+    clear: () => void records.clear(),
+  };
+
+  return { append, history, records, storage };
 }
 
 function deferred() {
@@ -41,47 +76,51 @@ describe('PersistentOutbox', () => {
     expectTypeOf(outbox.peek()).toEqualTypeOf<Promise<OutboxBatch<number>>>();
   });
 
-  test('initializes lazily and only once', async () => {
+  test('does not access storage in the constructor and reads storage for every query', async () => {
     const { storage } = createStorage();
-    const entries = spyOn(storage, 'entries');
+    const size = spyOn(storage, 'size');
+    const range = spyOn(storage, 'range');
     const outbox = new PersistentOutbox<number>({ storage });
 
-    expect(entries).not.toHaveBeenCalled();
+    expect(size).not.toHaveBeenCalled();
+    expect(range).not.toHaveBeenCalled();
     expect(await outbox.size()).toBe(0);
     expect((await outbox.peek()).values).toEqual([]);
-    expect(entries).toHaveBeenCalledTimes(1);
+    expect(size).toHaveBeenCalledTimes(1);
+    expect(range).toHaveBeenCalledTimes(1);
+    expect(range).toHaveBeenCalledWith({ limit: undefined });
   });
 
-  test('retries lazy initialization after a transient read failure', async () => {
-    const { storage } = createStorage(
-      new Map([['1:restored', JSON.stringify('restored')]]),
-    );
-    const failure = new DOMException('Unavailable', 'NetworkError');
-    const entries = spyOn(storage, 'entries').mockImplementationOnce(() => {
-      throw failure;
+  test('counts records without reading or parsing their values', async () => {
+    const { storage } = createStorage(['invalid JSON']);
+    const range = spyOn(storage, 'range');
+    const outbox = new PersistentOutbox({
+      storage,
+      parse: () => {
+        throw new Error('must not parse');
+      },
     });
-    const outbox = new PersistentOutbox<string>({ storage });
 
-    try {
-      await expect(outbox.size()).rejects.toBe(failure);
-      await expect(outbox.size()).resolves.toBe(1);
-      expect((await outbox.peek()).values).toEqual(['restored']);
-      expect(entries).toHaveBeenCalledTimes(2);
-    } finally {
-      entries.mockRestore();
-    }
+    expect(await outbox.size()).toBe(1);
+    expect(range).not.toHaveBeenCalled();
   });
 
-  test('lets an already queued operation retry failed initialization', async () => {
+  test('reads one finite storage page', async () => {
+    const { storage } = createStorage([JSON.stringify(1)]);
+    const range = spyOn(storage, 'range');
+    const outbox = new PersistentOutbox<number>({ storage });
+
+    expect((await outbox.peek(20)).values).toEqual([1]);
+    expect(range).toHaveBeenCalledTimes(1);
+    expect(range).toHaveBeenCalledWith({ limit: 20 });
+  });
+
+  test('continues queued operations after a failed query', async () => {
     const { storage } = createStorage();
     const failure = new DOMException('Unavailable', 'NetworkError');
-    let reads = 0;
-    const original = storage.entries.bind(storage);
-    storage.entries = () => {
-      reads += 1;
-      if (reads === 1) throw failure;
-      return original();
-    };
+    spyOn(storage, 'size').mockImplementationOnce(() => {
+      throw failure;
+    });
     const outbox = new PersistentOutbox<number>({ storage });
 
     const rejected = outbox.size();
@@ -90,7 +129,6 @@ describe('PersistentOutbox', () => {
     await expect(rejected).rejects.toBe(failure);
     await expect(accepted).resolves.toBe(1);
     expect((await outbox.peek()).values).toEqual([1]);
-    expect(reads).toBe(2);
   });
 
   test('appends a canonical snapshot and restores it', async () => {
@@ -108,13 +146,30 @@ describe('PersistentOutbox', () => {
     ).toEqual([{ n: 1 }]);
   });
 
+  test('lets storage preserve order across outbox instances', async () => {
+    const { history, storage } = createStorage();
+    const first = new PersistentOutbox<string>({ storage });
+    await first.append('first');
+
+    const restarted = new PersistentOutbox<string>({ storage });
+    await restarted.append('second');
+
+    expect((await restarted.peek()).values).toEqual(['first', 'second']);
+    expect(history).toEqual(['sequence-1', 'sequence-2']);
+  });
+
   test('supports asynchronous storage methods', async () => {
-    const records = new Map<string, string>();
-    const storage: MomoStorage<string> = {
-      entries: async () => [...records.entries()],
-      get: async (key) => records.get(key) ?? null,
-      set: async (key, value) => void records.set(key, value),
-      del: async (key) => void records.delete(key),
+    const base = createStorage();
+    const storage: SequenceStorage<string> = {
+      append: async (value) => await base.storage.append(value),
+      range: async (options) => await base.storage.range(options),
+      del: async (id) => {
+        await base.storage.del(id);
+      },
+      size: async () => await base.storage.size(),
+      clear: async () => {
+        await base.storage.clear();
+      },
     };
     const outbox = new PersistentOutbox<string>({ storage });
 
@@ -127,17 +182,18 @@ describe('PersistentOutbox', () => {
   });
 
   test('serializes reads and mutations by call order', async () => {
-    const { records, storage } = createStorage();
+    const { storage } = createStorage();
     const entered = deferred();
     const release = deferred();
+    const original = storage.append.bind(storage);
     let writes = 0;
-    storage.set = async (key, value) => {
+    storage.append = async (value) => {
       writes += 1;
       if (writes === 1) {
         entered.resolve();
         await release.promise;
       }
-      records.set(key, value);
+      return original(value);
     };
     const outbox = new PersistentOutbox<string>({ storage });
 
@@ -154,15 +210,38 @@ describe('PersistentOutbox', () => {
     expect((await peeked).values).toEqual(['first', 'second']);
   });
 
+  test('waits for a failed read before continuing the operation queue', async () => {
+    const { storage } = createStorage([JSON.stringify(1)]);
+    const entered = deferred();
+    const release = deferred();
+    const failure = new DOMException('Unavailable', 'NetworkError');
+    spyOn(storage, 'range').mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      throw failure;
+    });
+    const append = spyOn(storage, 'append');
+    const outbox = new PersistentOutbox<number>({ storage });
+
+    const rejected = outbox.peek();
+    const accepted = outbox.append(2);
+
+    await entered.promise;
+    await Promise.resolve();
+    expect(append).not.toHaveBeenCalled();
+    release.resolve();
+
+    await expect(rejected).rejects.toBe(failure);
+    await expect(accepted).resolves.toBe(2);
+    expect((await outbox.peek()).values).toEqual([1, 2]);
+  });
+
   test('continues queued operations after a rejected append', async () => {
-    const { records, storage } = createStorage();
+    const { storage } = createStorage();
     const failure = new DOMException('Full', 'QuotaExceededError');
-    let writes = 0;
-    storage.set = (key, value) => {
-      writes += 1;
-      if (writes === 1) throw failure;
-      records.set(key, value);
-    };
+    spyOn(storage, 'append').mockImplementationOnce(() => {
+      throw failure;
+    });
     const outbox = new PersistentOutbox<number>({ storage });
 
     const rejected = outbox.append(1);
@@ -199,12 +278,8 @@ describe('PersistentOutbox', () => {
     await outbox.ack(batch);
     const del = spyOn(storage, 'del');
 
-    try {
-      await outbox.ack(batch);
-      expect(del).not.toHaveBeenCalled();
-    } finally {
-      del.mockRestore();
-    }
+    await outbox.ack(batch);
+    expect(del).not.toHaveBeenCalled();
   });
 
   test('coalesces concurrent acknowledgement of the same batch', async () => {
@@ -214,12 +289,8 @@ describe('PersistentOutbox', () => {
     const batch = await outbox.peek();
     const del = spyOn(storage, 'del');
 
-    try {
-      await Promise.all([outbox.ack(batch), outbox.ack(batch)]);
-      expect(del).toHaveBeenCalledTimes(1);
-    } finally {
-      del.mockRestore();
-    }
+    await Promise.all([outbox.ack(batch), outbox.ack(batch)]);
+    expect(del).toHaveBeenCalledTimes(1);
   });
 
   test('rejects a batch created by another outbox', async () => {
@@ -238,53 +309,31 @@ describe('PersistentOutbox', () => {
     const first = new PersistentOutbox<string>({ storage });
     await first.append('shared');
     const second = new PersistentOutbox<string>({ storage });
+    const firstBatch = await first.peek();
     const secondBatch = await second.peek();
 
     await second.ack(secondBatch);
+    await first.ack(firstBatch);
     await first.append('later');
-    await first.ack(await first.peek(1));
 
     expect(
       (await new PersistentOutbox<string>({ storage }).peek()).values,
     ).toEqual(['later']);
   });
 
-  test('preserves records appended by another live instance', async () => {
+  test('reads records appended by another live instance in storage order', async () => {
     const { storage } = createStorage();
     const first = new PersistentOutbox<string>({ storage });
     const second = new PersistentOutbox<string>({ storage });
-    await Promise.all([first.size(), second.size()]);
 
     await first.append('first');
     await second.append('second');
-    await first.clear();
 
-    expect(
-      (await new PersistentOutbox<string>({ storage }).peek()).values,
-    ).toEqual(['second']);
+    expect((await first.peek()).values).toEqual(['first', 'second']);
+    expect((await second.peek()).values).toEqual(['first', 'second']);
   });
 
-  test('does not overwrite records from concurrent writers', async () => {
-    const { records, storage } = createStorage();
-    const clock = spyOn(Date, 'now').mockReturnValue(100);
-    try {
-      const first = new PersistentOutbox<string>({ storage });
-      const second = new PersistentOutbox<string>({ storage });
-
-      await Promise.all([first.append('first'), second.append('second')]);
-
-      expect(records).toHaveLength(2);
-      expect(
-        new Set(
-          (await new PersistentOutbox<string>({ storage }).peek()).values,
-        ),
-      ).toEqual(new Set(['first', 'second']));
-    } finally {
-      clock.mockRestore();
-    }
-  });
-
-  test('clears visible records without parsing their values again', async () => {
+  test('clears records without reading or parsing their values', async () => {
     const { records, storage } = createStorage();
     let canParse = true;
     const parse = (raw: string) => {
@@ -295,10 +344,12 @@ describe('PersistentOutbox', () => {
     await outbox.append(1);
     await outbox.append(2);
     canParse = false;
+    const range = spyOn(storage, 'range');
 
     await expect(outbox.clear()).resolves.toBeUndefined();
     expect(await outbox.size()).toBe(0);
-    expect(records).toHaveLength(0);
+    expect(records.size).toBe(0);
+    expect(range).not.toHaveBeenCalled();
   });
 
   test('keeps a batch retryable when acknowledgement fails', async () => {
@@ -318,7 +369,7 @@ describe('PersistentOutbox', () => {
 
     await outbox.ack(batch);
     expect(await outbox.size()).toBe(0);
-    expect(records).toHaveLength(0);
+    expect(records.size).toBe(0);
   });
 
   test('keeps a multi-record batch retryable after a partial acknowledgement', async () => {
@@ -330,35 +381,43 @@ describe('PersistentOutbox', () => {
     const failure = new DOMException('Denied', 'SecurityError');
     const original = storage.del.bind(storage);
     let removals = 0;
-    const del = spyOn(storage, 'del').mockImplementation(async (key) => {
+    const del = spyOn(storage, 'del').mockImplementation(async (id) => {
       removals += 1;
       if (removals === 2) throw failure;
-      await original(key);
+      await original(id);
     });
 
     await expect(outbox.ack(batch)).rejects.toBe(failure);
-    expect(await outbox.size()).toBe(2);
-    expect(records).toHaveLength(1);
+    expect(await outbox.size()).toBe(1);
+    expect(records.size).toBe(1);
     del.mockImplementation(original);
 
     await expect(outbox.ack(batch)).resolves.toBeUndefined();
     expect(await outbox.size()).toBe(0);
-    expect(records).toHaveLength(0);
+    expect(records.size).toBe(0);
   });
 
-  test('keeps an old receipt idempotent after clearing visible records', async () => {
-    const { records, storage } = createStorage();
+  test('keeps old receipts harmless after clear and never reuses IDs', async () => {
+    const { history, records, storage } = createStorage();
     const outbox = new PersistentOutbox<number>({ storage });
     await outbox.append(1);
     const batch = await outbox.peek();
+    const oldId = history[0];
 
     await outbox.clear();
     await outbox.append(2);
+    const newId = history[1];
+
+    expect(oldId).toBeDefined();
+    expect(newId).toBeDefined();
+    expect(newId).not.toBe(oldId);
+    expect(new Set(history).size).toBe(2);
+    expect([...records.keys()]).toEqual([newId]);
 
     await outbox.ack(batch);
     await outbox.ack(batch);
     expect((await outbox.peek()).values).toEqual([2]);
-    expect(records).toHaveLength(1);
+    expect([...records.keys()]).toEqual([newId]);
   });
 
   test('captures clear at its queued position', async () => {
@@ -376,59 +435,91 @@ describe('PersistentOutbox', () => {
   test('rejects parsing and storage failures without accepting the value', async () => {
     const { records, storage } = createStorage();
     const outbox = new PersistentOutbox({ storage, parse: parseNumber });
+    const append = spyOn(storage, 'append');
 
     await expect(outbox.append(Number.NaN)).rejects.toThrow('invalid');
+    expect(append).not.toHaveBeenCalled();
     expect(await outbox.size()).toBe(0);
 
     const failure = new DOMException('Full', 'QuotaExceededError');
-    const set = spyOn(storage, 'set').mockImplementationOnce(() => {
+    append.mockImplementationOnce(() => {
       throw failure;
     });
     await expect(outbox.append(1)).rejects.toBe(failure);
     expect(await outbox.size()).toBe(0);
-    expect(records).toHaveLength(0);
-    set.mockRestore();
+    expect(records.size).toBe(0);
+  });
+
+  test('rejects a non-string encoded value before accessing storage', async () => {
+    const { storage } = createStorage();
+    const append = spyOn(storage, 'append');
+    const outbox = new PersistentOutbox<undefined>({ storage });
+
+    await expect(outbox.append(undefined)).rejects.toThrow(
+      'stringify must return a string',
+    );
+    expect(append).not.toHaveBeenCalled();
+    expect(await outbox.size()).toBe(0);
   });
 
   test('throws or drops invalid restored records according to strict', async () => {
     const invalid = JSON.stringify('invalid');
-    const strictStorage = createStorage(new Map([['1:broken', invalid]]));
+    const strictStorage = createStorage([invalid]);
 
     await expect(
       new PersistentOutbox({
         storage: strictStorage.storage,
         parse: parseNumber,
-      }).size(),
+      }).peek(),
     ).rejects.toThrow('invalid');
-    expect(strictStorage.records).toHaveLength(1);
+    expect(strictStorage.records.size).toBe(1);
 
-    const looseStorage = createStorage(new Map([['1:broken', invalid]]));
+    const looseStorage = createStorage([invalid]);
     const dropped = new PersistentOutbox({
       storage: looseStorage.storage,
       parse: parseNumber,
       strict: false,
     });
-    expect(await dropped.size()).toBe(0);
-    expect(looseStorage.records).toHaveLength(0);
+    expect((await dropped.peek()).values).toEqual([]);
+    expect(looseStorage.records.size).toBe(0);
   });
 
   test('retries strict restoration after an invalid record is repaired', async () => {
-    const { records, storage } = createStorage(
-      new Map([['1:repaired', JSON.stringify('invalid')]]),
-    );
+    const { history, records, storage } = createStorage([
+      JSON.stringify('invalid'),
+    ]);
     const outbox = new PersistentOutbox({ storage, parse: parseNumber });
 
-    await expect(outbox.size()).rejects.toThrow('invalid');
-    records.set('1:repaired', JSON.stringify(1));
+    await expect(outbox.peek()).rejects.toThrow('invalid');
+    const [id] = history;
+    if (id === undefined) throw new Error('missing test record');
+    records.set(id, JSON.stringify(1));
 
     await expect(outbox.size()).resolves.toBe(1);
     expect((await outbox.peek()).values).toEqual([1]);
   });
 
+  test('keeps a strict mixed page unchanged after parsing fails', async () => {
+    const { history, records, storage } = createStorage([
+      JSON.stringify(1),
+      JSON.stringify('invalid'),
+      JSON.stringify(3),
+    ]);
+    const del = spyOn(storage, 'del');
+    const outbox = new PersistentOutbox({ storage, parse: parseNumber });
+
+    await expect(outbox.peek(2)).rejects.toThrow('invalid');
+    expect(del).not.toHaveBeenCalled();
+    expect(records.size).toBe(3);
+
+    const invalidId = history[1];
+    if (invalidId === undefined) throw new Error('missing invalid record');
+    records.set(invalidId, JSON.stringify(2));
+    expect((await outbox.peek(2)).values).toEqual([1, 2]);
+  });
+
   test('propagates and retries non-strict cleanup failures', async () => {
-    const { records, storage } = createStorage(
-      new Map([['1:broken', JSON.stringify('invalid')]]),
-    );
+    const { records, storage } = createStorage([JSON.stringify('invalid')]);
     const failure = new DOMException('Denied', 'SecurityError');
     const original = storage.del.bind(storage);
     storage.del = () => Promise.reject(failure);
@@ -438,58 +529,123 @@ describe('PersistentOutbox', () => {
       strict: false,
     });
 
-    await expect(outbox.size()).rejects.toBe(failure);
+    await expect(outbox.peek()).rejects.toBe(failure);
     storage.del = original;
-    await expect(outbox.size()).resolves.toBe(0);
-    expect(records).toHaveLength(0);
+    expect((await outbox.peek()).values).toEqual([]);
+    expect(records.size).toBe(0);
   });
 
-  test('ignores keys that are not outbox record identifiers', async () => {
-    const { records, storage } = createStorage(
-      new Map([
-        ['metadata', 'invalid JSON'],
-        ['1:record', JSON.stringify(1)],
-      ]),
-    );
-    const outbox = new PersistentOutbox({ storage, parse: parseNumber });
+  test('retries non-strict cleanup after a partial failure', async () => {
+    const { records, storage } = createStorage([
+      JSON.stringify('first invalid'),
+      JSON.stringify('second invalid'),
+      JSON.stringify(3),
+    ]);
+    const failure = new DOMException('Denied', 'SecurityError');
+    const original = storage.del.bind(storage);
+    let removals = 0;
+    const del = spyOn(storage, 'del').mockImplementation(async (id) => {
+      removals += 1;
+      if (removals === 2) throw failure;
+      await original(id);
+    });
+    const outbox = new PersistentOutbox({
+      storage,
+      parse: parseNumber,
+      strict: false,
+    });
 
-    expect((await outbox.peek()).values).toEqual([1]);
-    expect(records.has('metadata')).toBe(true);
+    await expect(outbox.peek(3)).rejects.toBe(failure);
+    expect(records.size).toBe(2);
+    del.mockImplementation(original);
+
+    expect((await outbox.peek(3)).values).toEqual([3]);
+    expect([...records.values()]).toEqual([JSON.stringify(3)]);
   });
 
-  test('restores by local order and advances past restored records', async () => {
-    const { records, storage } = createStorage(
-      new Map([
-        ['101:b', JSON.stringify('second')],
-        ['100:a', JSON.stringify('first')],
-      ]),
-    );
-    const clock = spyOn(Date, 'now').mockReturnValue(50);
-    try {
-      const outbox = new PersistentOutbox<string>({ storage });
-      expect((await outbox.peek()).values).toEqual(['first', 'second']);
+  test('counts invalid records toward a limited non-strict page', async () => {
+    const { history, records, storage } = createStorage([
+      JSON.stringify(1),
+      JSON.stringify('invalid'),
+      JSON.stringify(3),
+    ]);
+    const size = spyOn(storage, 'size');
+    const range = spyOn(storage, 'range');
+    const del = spyOn(storage, 'del');
+    const outbox = new PersistentOutbox({
+      storage,
+      parse: parseNumber,
+      strict: false,
+    });
 
-      await outbox.append('third');
-      expect((await outbox.peek()).values).toEqual([
-        'first',
-        'second',
-        'third',
-      ]);
-      expect([...records.keys()].some((key) => key.startsWith('102:'))).toBe(
-        true,
-      );
-    } finally {
-      clock.mockRestore();
-    }
+    const batch = await outbox.peek(2);
+
+    expect(batch.values).toEqual([1]);
+    expect(size).not.toHaveBeenCalled();
+    expect(range).toHaveBeenCalledTimes(1);
+    expect(range).toHaveBeenCalledWith({ limit: 2 });
+    expect(del).toHaveBeenCalledWith(history[1]);
+    expect(records.size).toBe(2);
+
+    await outbox.ack(batch);
+    expect([...records.values()]).toEqual([JSON.stringify(3)]);
   });
 
-  test('validates peek limits and freezes batch values', async () => {
+  test('does not chase concurrent invalid appends beyond the selected page', async () => {
+    const base = createStorage([JSON.stringify('invalid')]);
+    const original = base.storage.range.bind(base.storage);
+    const range = spyOn(base.storage, 'range').mockImplementation((options) => {
+      base.append(JSON.stringify('concurrent invalid'));
+      return original(options);
+    });
+    const outbox = new PersistentOutbox({
+      storage: base.storage,
+      parse: parseNumber,
+      strict: false,
+    });
+
+    const batch = await outbox.peek(1);
+
+    expect(batch.values).toEqual([]);
+    expect(range).toHaveBeenCalledTimes(1);
+    expect(await outbox.size()).toBe(1);
+  });
+
+  test('advances past a fully invalid page on the next peek', async () => {
+    const { storage } = createStorage([
+      JSON.stringify('invalid'),
+      JSON.stringify(2),
+    ]);
+    const outbox = new PersistentOutbox({
+      storage,
+      parse: parseNumber,
+      strict: false,
+    });
+
+    const empty = await outbox.peek(1);
+    const next = await outbox.peek(1);
+
+    expect(empty.values).toEqual([]);
+    expect(next.values).toEqual([2]);
+    await outbox.ack(empty);
+    await outbox.ack(empty);
+    expect((await outbox.peek(1)).values).toEqual([2]);
+  });
+
+  test('does not read a range for peek(0), validates limits, and freezes values', async () => {
     const { storage } = createStorage();
     const outbox = new PersistentOutbox<number>({ storage });
     await outbox.append(1);
+    const range = spyOn(storage, 'range');
 
-    expect((await outbox.peek(0)).values).toEqual([]);
-    expect(Object.isFrozen((await outbox.peek()).values)).toBe(true);
+    const empty = await outbox.peek(0);
+    expect(empty.values).toEqual([]);
+    expect(Object.isFrozen(empty.values)).toBe(true);
+    expect(range).not.toHaveBeenCalled();
+
+    const batch = await outbox.peek();
+    expect(Object.isFrozen(batch.values)).toBe(true);
+    expect(range).toHaveBeenCalledTimes(1);
     await expect(outbox.peek(-1)).rejects.toThrow(RangeError);
     await expect(outbox.peek(0.5)).rejects.toThrow(RangeError);
     await expect(outbox.peek(Number.POSITIVE_INFINITY)).rejects.toThrow(

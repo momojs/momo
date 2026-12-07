@@ -1,19 +1,16 @@
 import type { Promisable } from 'type-fest';
 
-/** {@link MomoStorage.entries} 返回的只读键值条目。 */
-export type MomoStorageEntry<T> = readonly [key: string, value: T];
-
 /**
  * 已完成作用域隔离、可同步或异步访问的可枚举键值存储。
  *
  * 每个实例代表一个独立逻辑键空间。单键写入和删除不承诺跨键事务，
- * `entries` 返回调用时已经物化的快照，且不保证条目顺序。
+ * `keys` 返回已经物化的键快照；调用后的并发写入不必反映在该快照中。
  *
  * @typeParam T 存储值的类型。
  * @example
  * const values = new Map<string, number>();
  * const storage: MomoStorage<number> = {
- *   entries: () => [...values.entries()],
+ *   keys: (prefix = '') => [...values.keys()].filter((key) => key.startsWith(prefix)),
  *   get: (key) => values.get(key) ?? null,
  *   set: (key, value) => void values.set(key, value),
  *   del: (key) => void values.delete(key),
@@ -21,10 +18,11 @@ export type MomoStorageEntry<T> = readonly [key: string, value: T];
  */
 export interface MomoStorage<T> {
   /**
-   * 读取当前作用域内的全部键值条目。
-   * @returns 已物化的只读快照或对应 Promise；顺序无保证，同一快照内的键唯一。
+   * 读取当前作用域内以字面量 `prefix` 开头的逻辑键。
+   * @param prefix 可选的字面量前缀；省略或空字符串表示全部逻辑键。
+   * @returns 保留完整前缀的只读快照或对应 Promise；键唯一且顺序无保证。
    */
-  entries(): Promisable<readonly MomoStorageEntry<T>[]>;
+  keys(prefix?: string): Promisable<readonly string[]>;
 
   /**
    * 读取单个键。

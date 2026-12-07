@@ -11,7 +11,9 @@ const keyOf = (namespace: string, key = '') => {
 const createStorage = <T>() => {
   const entries = new Map<string, MemoizeEntry<T>>();
   const storage: MomoStorage<MemoizeEntry<T>> = {
-    entries: async () => [...entries.entries()],
+    keys: async (prefix = '') => {
+      return [...entries.keys()].filter((key) => key.startsWith(prefix));
+    },
     get: async (key) => entries.get(key) ?? null,
     set: async (key, entry) => {
       entries.set(key, entry);
@@ -30,7 +32,7 @@ describe('memoize', () => {
   ])('controls successful cache set failures with strict=%s', async (strict) => {
     const failure = new Error('set failed');
     const storage: MomoStorage<MemoizeEntry<string>> = {
-      entries: async () => [],
+      keys: async () => [],
       get: async () => null,
       set: async () => {
         throw failure;
@@ -69,7 +71,7 @@ describe('memoize', () => {
       startRemoval = resolve;
     });
     const storage: MomoStorage<MemoizeEntry<string>> = {
-      entries: async () => [],
+      keys: async () => [],
       get: async () => ({
         body: 'old',
         at: 0,
@@ -273,7 +275,7 @@ describe('memoize', () => {
     ];
     let reads = 0;
     const storage: MomoStorage<MemoizeEntry<number>> = {
-      entries: async () => [],
+      keys: async () => [],
       get: async () => values[Math.min(reads++, values.length - 1)]!,
       set: async () => undefined,
       del: async () => undefined,
@@ -342,7 +344,7 @@ describe('memoize', () => {
   ])('removes the record for a non-cacheable TTL of %s', async (expired) => {
     let removals = 0;
     const storage: MomoStorage<MemoizeEntry<string>> = {
-      entries: () => [],
+      keys: () => [],
       get: () => null,
       set: () => undefined,
       del: () => {
@@ -361,7 +363,9 @@ describe('memoize', () => {
   test('accepts synchronous storage implementations', async () => {
     const entries = new Map<string, MemoizeEntry<number>>();
     const storage: MomoStorage<MemoizeEntry<number>> = {
-      entries: () => [...entries.entries()],
+      keys: (prefix = '') => {
+        return [...entries.keys()].filter((key) => key.startsWith(prefix));
+      },
       get: (key) => entries.get(key) ?? null,
       set: (key, entry) => {
         entries.set(key, entry);
