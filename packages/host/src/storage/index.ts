@@ -1,4 +1,4 @@
 export * from './memory';
 export * from './momo';
-export * from './storage';
+export * from './storagefy';
 export * from './storagefy-codec';

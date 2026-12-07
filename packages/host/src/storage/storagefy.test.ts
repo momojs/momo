@@ -4,7 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { MemoryStorage } from './memory';
 import { unpack } from './shared';
-import { Storagefy } from './storage';
+import { Storagefy } from './storagefy';
 
 describe('Storagefy current behavior', () => {
   test('propagates backend reads and rejects unencodable values before writing', () => {
