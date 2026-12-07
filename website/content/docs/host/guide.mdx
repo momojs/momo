@@ -668,19 +668,41 @@ Subpath: `persistent`
 
 ### PersistentOutbox&lt;T&gt;
 
-A storage-backed outbox for at-least-once delivery. The constructor accepts a fixed, already-scoped `MomoStorage<string>`; the storage adapter owns physical key prefixes, persistence, and any remote access. Construction does not access storage. The first operation lazily restores the current snapshot, and every operation is serialized in call order.
+A storage-backed outbox for at-least-once delivery. The constructor accepts a fixed, already-scoped `SequenceStorage<string>`. That storage is the only source of truth for both records and append order; the outbox does not restore a local record mirror or sequence cursor. Construction does not access storage, and each instance serializes its own operations in call order.
 
-`append()` writes an encoded record before accepting its decoded snapshot. `peek()` returns values together with an opaque receipt. `ack()` uses that receipt to remove the exact observed records, so a delayed acknowledgement cannot remove values appended later. Repeated acknowledgement is idempotent. `clear()` removes all records currently visible to this instance.
+`append()` encodes the value, validates its decoded snapshot, and delegates ordered persistence and ID allocation to `SequenceStorage.append()`. IDs are stable and opaque, and the storage must never reuse one within its scope, including after deletion or `clear()`. `peek()` reads the oldest visible values with `range()` and returns an opaque receipt containing their exact IDs. `ack()` deletes only those IDs, so repeated or delayed acknowledgements cannot delete later records. `clear()` removes all current records while preserving the storage's ID allocation state.
 
-Several instances may append to the same outbox without overwriting one another. They may also restore and deliver the same record, so consumers must tolerate duplicates. Each instance works from its own snapshot. Records from multiple writers have a stable restore order that can differ from their chronological append order.
+Several outbox instances may share one storage. Ordering and atomic append behavior then follow the `SequenceStorage` implementation. Instances do not claim records, so they may deliver the same value and consumers must tolerate duplicates.
 
-Values round-trip through `JSON.stringify` and `JSON.parse` by default. Supply `stringify` or `parse` to customize either step. A custom `parse` can validate the record and throw on an unexpected shape. The storage and codecs must not call back into and await the same outbox, because that would wait on the operation currently holding its queue.
+Values round-trip through `JSON.stringify` and `JSON.parse` by default. Supply `stringify` or `parse` to customize either step. A custom `parse` can validate the record and throw on an unexpected shape. A storage scope must be exclusively owned by outboxes using the same codecs; `PersistentOutbox` does not migrate records written in an incompatible historical format. The storage and codecs must not call back into and await the same outbox, because that would wait on the operation currently holding its queue.
 
-Serialization, parsing, and storage errors reject the operation that encounters them with the original error. A failed lazy restore is not cached: the next queued operation starts a new restore, while a successful restore remains initialized and later operations continue from the instance's local snapshot. If parsing fails during restore, the current operation rejects by default. Set `strict: false` to delete invalid records and continue restoring; storage read, write, and cleanup errors always propagate.
+Serialization, parsing, and storage errors reject the operation that encounters them with the original error. `size()` delegates to storage without reading or parsing values. If parsing fails during `peek()`, that operation rejects by default. Set `strict: false` to delete invalid records from the selected page and return its remaining values. `limit` bounds raw records, so invalid records count toward it and are not replaced from a later page. A non-strict batch can therefore contain fewer than `limit` values, or be empty while later records still exist; callers that explicitly use this recovery mode must not infer exhaustion from the batch length. Storage read, write, and cleanup errors always propagate.
+
+For browser production use, implement `SequenceStorage` with IndexedDB so append and ordered range reads can use its transactional ordered store. This release defines the contract but does not include an IndexedDB adapter. The in-memory implementation below is only a compact example.
 
 ```ts
+interface SequenceStorageEntry<T> {
+  readonly id: string;
+  readonly value: T;
+}
+
+interface SequenceStorageRange {
+  readonly after?: string;
+  readonly limit?: number;
+}
+
+interface SequenceStorage<T> {
+  append(value: T): Promisable<string>;
+  range(
+    options?: SequenceStorageRange,
+  ): Promisable<readonly SequenceStorageEntry<T>[]>;
+  del(id: string): Promisable<void>;
+  size(): Promisable<number>;
+  clear(): Promisable<void>;
+}
+
 interface PersistentOutboxOptions<T> {
-  storage: MomoStorage<string>;
+  storage: SequenceStorage<string>;
   parse?: (raw: string) => T;
   stringify?: (value: T) => string | undefined;
   strict?: boolean;
@@ -704,24 +726,52 @@ class PersistentOutbox<T> {
 | Method | Description |
 | --- | --- |
 | `append(value)` | Encode, persist, append, and return one canonical decoded snapshot |
-| `peek(limit)` | Read the oldest visible records and return an opaque acknowledgement receipt |
+| `peek(limit)` | Read at most `limit` oldest raw records and return valid values with an opaque acknowledgement receipt |
 | `ack(batch)` | Idempotently acknowledge the exact records represented by `batch` |
-| `size()` | Read the number of records currently visible to this instance |
-| `clear()` | Remove every record currently visible to this instance |
+| `size()` | Read the current record count without parsing values |
+| `clear()` | Remove all current records without allowing historical IDs to be reused |
 
 ```ts
 import { PersistentOutbox } from '@momots/host/persistent';
-import type { MomoStorage } from '@momots/host/storage';
+import type {
+  SequenceStorage,
+  SequenceStorageEntry,
+} from '@momots/host/storage';
 
-const records = new Map<string, string>();
-const storage: MomoStorage<string> = {
-  entries: () => [...records.entries()],
-  get: (key) => records.get(key) ?? null,
-  set: (key, value) => void records.set(key, value),
-  del: (key) => void records.delete(key),
-};
+function memorySequence<T>(): SequenceStorage<T> {
+  const issuedIds: string[] = [];
+  const records = new Map<string, T>();
+  let nextId = 0n;
 
-const outbox = new PersistentOutbox<number>({ storage });
+  return {
+    append(value) {
+      const id = String(++nextId);
+      issuedIds.push(id);
+      records.set(id, value);
+      return id;
+    },
+    range({ after, limit } = {}) {
+      const entries: SequenceStorageEntry<T>[] = [];
+      const start = after === undefined ? 0 : issuedIds.indexOf(after) + 1;
+      for (const id of issuedIds.slice(start)) {
+        if (entries.length === limit) break;
+        if (records.has(id)) entries.push({ id, value: records.get(id)! });
+      }
+      return entries;
+    },
+    del(id) {
+      records.delete(id);
+    },
+    size: () => records.size,
+    clear() {
+      records.clear();
+    },
+  };
+}
+
+const outbox = new PersistentOutbox<number>({
+  storage: memorySequence<string>(),
+});
 await outbox.append(1);
 await outbox.append(2);
 await outbox.append(3);

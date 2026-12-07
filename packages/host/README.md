@@ -55,7 +55,7 @@ scheduled.
 | `buffer` | Full | Full | Uses Web Platform `Blob`, Base64, and typed arrays |
 | `fetch` | Full | Full | Uses the native Fetch API |
 | `storage` | Full | Fallback | Defaults to process-local `MemoryStorage`; no `StorageEvent` |
-| `persistent` | Full | Full | Persists through injected `MomoStorage<string>`; durability follows that backend |
+| `persistent` | Full | Full | Requires an injected `SequenceStorage<string>`; durability and ordered reads follow that backend |
 | `css/to-rgb` | Full | Full | Pure string parsing |
 | `css/to-css-variable` | Full | Unavailable | Returns `initial` or `undefined` without a DOM |
 | `canvas` | Full | Unavailable | `measureText` returns `undefined` without Canvas |
@@ -63,6 +63,10 @@ scheduled.
 | Web API guards | Full | Full | Covers `Blob`, streams, `FormData`, buffers, and similar APIs |
 | DOM guards | Full | Unavailable | Return `false` without a DOM |
 | UA guards | Full | Full with explicit input | Pass the request UA; Bun's default UA describes the server runtime |
+
+Browser production code should back `PersistentOutbox` with IndexedDB. This
+release defines the `SequenceStorage` contract but does not include an
+IndexedDB adapter.
 
 ## Usage
 

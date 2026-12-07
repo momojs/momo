@@ -61,28 +61,44 @@ window.addEventListener('storage', (e) => {
 
 ## 上报埋点的离线发件箱
 
+下面用精简内存 storage 保持示例完整。浏览器生产环境应使用 IndexedDB
+实现 `SequenceStorage`；本次尚未提供 IndexedDB adapter。
+
 ```ts
 import { PersistentOutbox } from '@momots/host/persistent';
-import type { MomoStorage } from '@momots/host/storage';
+import type {
+  SequenceStorage,
+  SequenceStorageEntry,
+} from '@momots/host/storage';
 
-function scopedStorage(
-  storage: Storage,
-  prefix: string,
-): MomoStorage<string> {
-  const physicalKey = (key: string) => `${prefix}${key}`;
+function memorySequence<T>(): SequenceStorage<T> {
+  const issuedIds: string[] = [];
+  const records = new Map<string, T>();
+  let nextId = 0n;
+
   return {
-    entries: () =>
-      Array.from({ length: storage.length }, (_, index) => storage.key(index))
-        .flatMap((key) => {
-          if (!key?.startsWith(prefix)) return [];
-          const value = storage.getItem(key);
-          return value === null
-            ? []
-            : [[key.slice(prefix.length), value] as const];
-        }),
-    get: (key) => storage.getItem(physicalKey(key)),
-    set: (key, value) => storage.setItem(physicalKey(key), value),
-    del: (key) => storage.removeItem(physicalKey(key)),
+    append(value) {
+      const id = String(++nextId);
+      issuedIds.push(id);
+      records.set(id, value);
+      return id;
+    },
+    range({ after, limit } = {}) {
+      const entries: SequenceStorageEntry<T>[] = [];
+      const start = after === undefined ? 0 : issuedIds.indexOf(after) + 1;
+      for (const id of issuedIds.slice(start)) {
+        if (entries.length === limit) break;
+        if (records.has(id)) entries.push({ id, value: records.get(id)! });
+      }
+      return entries;
+    },
+    del(id) {
+      records.delete(id);
+    },
+    size: () => records.size,
+    clear() {
+      records.clear();
+    },
   };
 }
 
@@ -92,7 +108,7 @@ interface AnalyticsEvent {
 }
 
 const outbox = new PersistentOutbox<AnalyticsEvent>({
-  storage: scopedStorage(localStorage, 'AnalyticsOutbox:'),
+  storage: memorySequence<string>(),
   parse(raw) {
     const value: unknown = JSON.parse(raw);
     if (

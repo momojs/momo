@@ -668,19 +668,41 @@ await cell.get();
 
 ### PersistentOutbox&lt;T&gt;
 
-面向至少一次投递的 storage 发件箱。构造函数接收固定、已经完成作用域隔离的 `MomoStorage<string>`；物理 key 前缀、持久化方式和远程访问都由 storage adapter 负责。构造过程不访问存储，首次操作才延迟恢复当前快照，所有操作按调用顺序串行。
+面向至少一次投递的 storage 发件箱。构造函数接收固定、已经完成作用域隔离的 `SequenceStorage<string>`。storage 是记录和追加顺序的唯一事实来源；outbox 不恢复本地记录镜像或序列游标。构造过程不访问存储，每个实例按调用顺序串行执行自己的操作。
 
-`append()` 先写入编码记录，再接纳解码后的快照。`peek()` 返回值和一份不透明的确认回执。`ack()` 按回执精确删除本批观察到的记录，因此延迟到达的旧确认不会误删后来追加的数据。重复确认保持幂等。`clear()` 删除当前实例可见的全部记录。
+`append()` 编码值、校验其解码快照，再把有序持久化与 ID 分配交给 `SequenceStorage.append()`。ID 稳定且不透明；storage 在其作用域生命周期内永远不能复用 ID，包括删除记录或 `clear()` 之后。`peek()` 通过 `range()` 读取最早的可见值，并把对应 ID 收入不透明回执。`ack()` 只删除这些 ID，因此重复确认或延迟确认都不会删除后来追加的记录。`clear()` 删除当前全部记录，但保留 storage 的 ID 分配状态。
 
-多个实例可以向同一个 outbox 追加而不互相覆盖，也可能恢复并投递同一条记录，因此消费方必须容忍重复。每个实例使用自己的快照。多个实例写入的记录在恢复时顺序稳定，但可能与实际写入时间顺序不同。
+多个 outbox 实例可以共享同一 storage；此时顺序与原子追加语义由 `SequenceStorage` 实现保证。实例不会认领记录，因此可能投递同一个值，消费方必须容忍重复投递。
 
-值默认经 `JSON.stringify` 序列化，再由 `JSON.parse` 还原。可以单独提供 `stringify` 或 `parse`。需要校验记录结构时，在 `parse` 中检查字段并在校验失败时抛错。storage 和编解码函数不应回调并等待同一个 outbox，否则会等待当前占用操作队列的调用而形成循环等待。
+值默认经 `JSON.stringify` 序列化，再由 `JSON.parse` 还原。可以单独提供 `stringify` 或 `parse`。需要校验记录结构时，在 `parse` 中检查字段并在校验失败时抛错。每个 storage scope 必须只供使用同一套编解码协议的 outbox 使用；`PersistentOutbox` 不负责迁移由不兼容历史格式写入的记录。storage 和编解码函数不应回调并等待同一个 outbox，否则会等待当前占用操作队列的调用而形成循环等待。
 
-序列化、解析和存储错误会以原始错误拒绝遇到错误的操作。失败的延迟恢复不会被缓存：下一个排队操作会重新恢复；一旦恢复成功，实例保持已初始化，后续操作继续使用本地快照。恢复时若有记录解析失败，默认会拒绝当前操作。设置 `strict: false` 会删除无效记录并继续恢复；存储读取、写入和清理错误始终向调用方传播。
+序列化、解析和存储错误会以原始错误拒绝遇到错误的操作。`size()` 直接委托给 storage，不读取或解析记录值。`peek()` 读取时若有记录解析失败，默认会拒绝当前操作。设置 `strict: false` 会删除所选页面中的无效记录并返回其余值。`limit` 限制原始记录数，无效记录也占用额度，并且不会从后一页补足。因此非严格批次可能少于 `limit`，甚至在后面仍有记录时返回空值数组；显式使用这种恢复模式的调用方不能根据批次长度判断是否耗尽。存储读取、写入和清理错误始终向调用方传播。
+
+浏览器生产环境应使用 IndexedDB 实现 `SequenceStorage`，以便通过事务和有序存储完成追加与范围读取。本次只定义接口，尚未提供 IndexedDB adapter。下面的内存实现仅用于精简演示。
 
 ```ts
+interface SequenceStorageEntry<T> {
+  readonly id: string;
+  readonly value: T;
+}
+
+interface SequenceStorageRange {
+  readonly after?: string;
+  readonly limit?: number;
+}
+
+interface SequenceStorage<T> {
+  append(value: T): Promisable<string>;
+  range(
+    options?: SequenceStorageRange,
+  ): Promisable<readonly SequenceStorageEntry<T>[]>;
+  del(id: string): Promisable<void>;
+  size(): Promisable<number>;
+  clear(): Promisable<void>;
+}
+
 interface PersistentOutboxOptions<T> {
-  storage: MomoStorage<string>;
+  storage: SequenceStorage<string>;
   parse?: (raw: string) => T;
   stringify?: (value: T) => string | undefined;
   strict?: boolean;
@@ -704,24 +726,52 @@ class PersistentOutbox<T> {
 | 方法 | 说明 |
 | --- | --- |
 | `append(value)` | 编码、持久化、追加并返回一份规范化解码快照 |
-| `peek(limit)` | 读取最早的可见记录，并返回不透明的确认回执 |
+| `peek(limit)` | 读取最早至多 `limit` 条原始记录，并返回有效值及不透明确认回执 |
 | `ack(batch)` | 幂等确认 `batch` 精确表示的记录 |
-| `size()` | 读取当前实例可见的记录数 |
-| `clear()` | 删除当前实例可见的全部记录 |
+| `size()` | 不解析记录值，读取当前记录数 |
+| `clear()` | 删除当前全部记录，且不得复用历史 ID |
 
 ```ts
 import { PersistentOutbox } from '@momots/host/persistent';
-import type { MomoStorage } from '@momots/host/storage';
+import type {
+  SequenceStorage,
+  SequenceStorageEntry,
+} from '@momots/host/storage';
 
-const records = new Map<string, string>();
-const storage: MomoStorage<string> = {
-  entries: () => [...records.entries()],
-  get: (key) => records.get(key) ?? null,
-  set: (key, value) => void records.set(key, value),
-  del: (key) => void records.delete(key),
-};
+function memorySequence<T>(): SequenceStorage<T> {
+  const issuedIds: string[] = [];
+  const records = new Map<string, T>();
+  let nextId = 0n;
 
-const outbox = new PersistentOutbox<number>({ storage });
+  return {
+    append(value) {
+      const id = String(++nextId);
+      issuedIds.push(id);
+      records.set(id, value);
+      return id;
+    },
+    range({ after, limit } = {}) {
+      const entries: SequenceStorageEntry<T>[] = [];
+      const start = after === undefined ? 0 : issuedIds.indexOf(after) + 1;
+      for (const id of issuedIds.slice(start)) {
+        if (entries.length === limit) break;
+        if (records.has(id)) entries.push({ id, value: records.get(id)! });
+      }
+      return entries;
+    },
+    del(id) {
+      records.delete(id);
+    },
+    size: () => records.size,
+    clear() {
+      records.clear();
+    },
+  };
+}
+
+const outbox = new PersistentOutbox<number>({
+  storage: memorySequence<string>(),
+});
 await outbox.append(1);
 await outbox.append(2);
 await outbox.append(3);
