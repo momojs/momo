@@ -8,8 +8,8 @@ icon: BookOpen
 [开始](/docs/drive)；若希望沿一个案例搭建客户端，阅读 [教程](/docs/drive/tutorial)。
 
 代码片段中的相对 URL 假设浏览器同源环境。Drive 没有 `baseURL`，目标是否可发送由
-当前 Fetch 运行时决定；Bun/Node.js 通常应使用绝对 URL。未定义领域类型和函数代表
-应用侧依赖。
+当前 Fetch 运行时决定；Bun、Node.js 与 Expo Native 通常应使用绝对 URL。未定义领域
+类型和函数代表应用侧依赖。
 
 ## 公开入口
 
@@ -22,6 +22,8 @@ import {
   isRawTextBody,
   parser,
   repeat,
+  sender,
+  type SendFetcher,
   toSearchParams,
 } from "@momots/drive";
 ```
@@ -35,7 +37,7 @@ import {
 | `@momots/drive/context` | `DriveContext` |
 | `@momots/drive/parser` | 默认 parser、`isRawTextBody` 与相关类型 |
 | `@momots/drive/recipes/csrf` | `csrf`、`CsrfTokenMissingError` 与 `CsrfOptions` 类型；见 [Recipes](/docs/drive/recipes#csrf) |
-| `@momots/drive/stages` | 可选阶段，目前包含 `repeat` |
+| `@momots/drive/stages` | 可选阶段，包含 `sender`、`SendFetcher` 与 `repeat` |
 | `@momots/drive/stages/repeat` | `repeat` |
 | `@momots/drive/types` | 类型定义，包括少数低层辅助类型 |
 
@@ -83,7 +85,7 @@ const compact = new Drive([
 | 字段 | 类型 | 目的 |
 | --- | --- | --- |
 | `middlewares` | `DriveMiddlewareEntry[]` | 预注册中间件 |
-| `stamp` | `() => string` | 生成 `req.id` |
+| `stamp` | `() => string` | 可选；配置后生成 `req.id`，默认不生成 |
 | `parser` | `<T>() => DriveBodyParse<T>` | 创建默认响应解析函数 |
 | `stringifier` | `() => DriveDataStringify` | 创建 JSON 序列化函数 |
 | `stages.prepare` | `DriveStagePrepare` | 替换请求准备边界 |
@@ -393,15 +395,15 @@ declare class DriveContext<T = unknown> {
 | `api` | `string` | 实际发送目标；编码 query 后可能与输入值不同 |
 | `url` | `URL \| null` | 输入 api 可被解析为绝对 URL 时的结果 |
 | `path` | `string` | 用于匹配的 pathname，不含 query 与 fragment |
-| `req` | `DriveRequest` | 请求标识与标准 Fetch 初始化状态 |
+| `req` | `DriveRequest` | 标准 Fetch 初始化状态，可包含可选的请求标识 |
 | `data` | `object \| undefined` | 尚待编码的自动输入 |
 | `query` | `URLSearchParams \| undefined` | 尚待编码的显式 query |
 | `json` | `unknown` | 尚待编码的显式 JSON |
 | `res` | 响应状态对象 | raw、status、headers、body、stream 等 |
 
 `url` 与 `path` 描述 Context 创建时的目标并用于中间件匹配；之后编码 query 或修改
-`api` 不会重新计算它们。`api` 是可发送目标。请求标识位于 `req.id`，请求头在 Context
-中统一为 `Headers`。
+`api` 不会重新计算它们。`api` 是可发送目标。配置 `stamp` 时，请求标识位于可选字段
+`req.id`；未配置时该字段不存在。请求头在 Context 中统一为 `Headers`。
 
 ### `encode()`
 
@@ -456,15 +458,20 @@ const parse = parser();
 
 默认行为按以下优先级形成结果：
 
-1. `response.ok === true`、`response.body !== null` 且提供 receiver 时，提供
-   `res.stream`，不填充 `res.body`；
-2. 响应没有 body 时，`res.body` 保持 `undefined`；
-3. `Content-Disposition` 的值包含区分大小写的小写子串 `attachment` 时，解析为 `Blob`；
-4. `application/json` 或媒体类型以 `+json` 结尾的响应解析为 JSON，空内容保持 `undefined`；
-5. 没有 Content-Type，或解码后的类别被 `isRawTextBody()` 识别时，解析为文本；
+1. `HEAD` 请求以及状态为 `204`、`205`、`304` 的响应没有正文，`res.body` 与
+   `res.stream` 保持 `undefined`；
+2. `response.ok === true` 且提供 receiver 时，使用 readable `response.body` 提供
+   `res.stream`，不填充 `res.body`；若响应未暴露可读流，则抛出 `TypeError`；
+3. `Content-Disposition` 的值包含区分大小写的小写子串 `attachment` 时，调用
+   `response.blob()` 解析为 `Blob`；
+4. `application/json` 或媒体类型以 `+json` 结尾时，调用 `response.text()` 后解析
+   JSON，空内容保持 `undefined`；
+5. 没有 Content-Type，或解码后的类别被 `isRawTextBody()` 识别时，调用
+   `response.text()` 解析为文本；
 6. 其他未识别的二进制类型保持 `undefined`，由 `request()` 调用方或自定义 parser 处理。
 
 非 `ok` 响应不会进入 receiver 模式，而会继续按其内容类型执行后续解析规则。
+普通 JSON、文本与附件解析不以 `response.body` 是否暴露 readable stream 为前提。
 
 自定义 parser 仍使用同一函数签名，并通过 `parser: () => customParse` 传入。只有显式
 读取 `options.receiver` 并构造监控流，才会产生进度行为；Drive 不会自动附加默认
@@ -552,6 +559,33 @@ type DriveStagePrepare = <T>(options: {
 ```ts
 type DriveStageSend = <T>() => DriveMiddleware<T>;
 ```
+
+`sender()` 可以把兼容 Fetch 的函数包装成发送阶段：
+
+```ts
+interface SendFetcher {
+  (api: string, request: DriveRequest): Promise<Response>;
+}
+
+declare function sender(fetcher?: SendFetcher): DriveStageSend;
+```
+
+省略 `fetcher` 时使用 `globalThis.fetch`。例如在 Expo 原生应用中显式使用
+`expo/fetch`：
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
+
+const drive = new Drive({
+  stages: {
+    send: sender(expoFetch),
+  },
+});
+```
+
+`sender()` 是完整的 send stage，不能与 `repeat()` 同时占用 `stages.send`；当前
+`repeat()` 仍使用运行时的全局 Fetch。`csrf()` 可通过第二参数接收同一个 fetcher。
 
 自定义 send 必须在调用 `next()` **之前**提供：
 
@@ -705,7 +739,7 @@ toSearchParams({ filter: JSON.stringify({ tag: "momo" }) });
 | 响应 | `DriveFetchedResponse`, `DriveFetchedContext`, `DriveBodyParse`, `DriveReceiver`, `RawTextBodyType` |
 | Context 与中间件 | `DriveContextSnap`, `DrivePattern`, `DrivePredicate`, `DriveNext`, `DriveMiddleware`, `DriveMiddlewareEntry` |
 | 配置 | `DriveParams`, `DriveConstructorParams`, `DriveDataStringify` |
-| 阶段 | `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive`, `DriveRepeatPolicy` |
+| 阶段 | `SendFetcher`, `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive`, `DriveRepeatPolicy` |
 
 `@momots/drive/types` 还导出组合这些公共类型时使用的低层辅助类型，例如
 `ExtraOptions` 与 `DriveTarget`。普通调用方通常不需要直接依赖它们。

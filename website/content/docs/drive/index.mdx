@@ -94,11 +94,33 @@ bun add @momots/drive@alpha @momots/core@alpha remeda
 `@momots/core` and `remeda` are peer dependencies and must be installed by the application.
 
 Drive targets runtimes with modern Fetch and Stream APIs, primarily Bun, modern browsers, and modern
-Node.js. Applications must supply compatibility layers for missing Web APIs.
+Node.js. Basic requests in Expo native applications can use `expo/fetch` through `sender(expoFetch)`.
+Applications must supply compatibility layers for missing Web APIs.
 
 Drive has no `baseURL` and does not resolve relative addresses itself. Browsers can usually send
-`/api/...` using the current origin; Bun and Node.js generally require absolute URLs. The examples below assume a same-origin browser environment,
-and undefined identifiers such as `getToken()` represent application dependencies.
+`/api/...` using the current origin; Bun, Node.js, and Expo Native generally require absolute URLs. The
+examples below assume a same-origin browser environment, and undefined identifiers such as `getToken()`
+represent application dependencies.
+
+Expo applications can use `sender()` to explicitly select `expo/fetch` instead of relying on the global
+Fetch configuration:
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
+
+const origin = 'https://api.example.com';
+const drive = new Drive({
+  stages: {
+    send: sender(expoFetch),
+  },
+});
+
+const profile = await drive.get(`${origin}/api/profile`);
+```
+
+`sender()` replaces only the ordinary send stage. `repeat()` is another complete send stage and currently
+still uses the runtime global Fetch.
 
 ### Create a client
 

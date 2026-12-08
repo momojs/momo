@@ -243,7 +243,9 @@ async function audited<T>(api: string): Promise<T | undefined> {
 ```
 
 The returned body is optional. If a domain function promises `Promise<T>`, first check that the
-body exists or validate it with a runtime schema.
+body exists or validate it with a runtime schema. `req.id` is optional as well and is generated only
+when the Drive instance has a configured `stamp`. If the audit system requires an identifier, configure
+`stamp` or handle `undefined` before saving.
 
 ## Repeat idempotent requests based on response status
 
