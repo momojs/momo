@@ -140,15 +140,27 @@ export const parser =
     } = {},
   ) => {
     context.decode(response);
-    const { res } = context;
-    const { body, ok, headers } = response;
+    const { res, req } = context;
+    const { ok, headers, status } = response;
 
+    const { method } = req;
     const disposition = headers.get('Content-Disposition');
     const isAttachment = disposition?.includes('attachment');
+    const isBodyRes =
+      method?.toUpperCase() !== 'HEAD' &&
+      status !== 204 &&
+      status !== 205 &&
+      status !== 304;
 
-    if (ok) {
+    if (isBodyRes) {
+      const { body } = response;
       const { receiver } = params;
-      if (body && isFunction(receiver)) {
+      if (ok && isFunction(receiver)) {
+        if (!body) {
+          throw new TypeError(
+            'Drive receiver requires a readable response body',
+          );
+        }
         context.res.stream = monitored(
           body,
           context,
@@ -157,24 +169,21 @@ export const parser =
         );
         return;
       }
-    }
 
-    if (!body) return;
+      if (isAttachment) {
+        context.res.body = (await response.blob()) as T;
+        return;
+      }
 
-    if (isAttachment) {
-      context.res.body = (await response.blob()) as T;
-      return;
-    }
+      if (res.type === 'json') {
+        const text = await response.text();
+        if (text.length === 0) return;
+        context.res.body = JSON.parse(text) as T;
+        return;
+      }
 
-    if (res.type === 'json') {
-      const text = await response.text();
-      if (text.length === 0) return;
-      context.res.body = JSON.parse(text) as T;
-      return;
-    }
-
-    if (!res.type || isRawTextBody(res.type)) {
-      context.res.body = (await response.text()) as T;
-      return;
+      if (!res.type || isRawTextBody(res.type)) {
+        context.res.body = (await response.text()) as T;
+      }
     }
   };

@@ -9,6 +9,17 @@ function context(type?: string): DriveContext {
   return ctx;
 }
 
+function withoutReadableBody(
+  response: Response,
+  body: null | undefined = null,
+): Response {
+  Object.defineProperty(response, 'body', {
+    configurable: true,
+    value: body,
+  });
+  return response;
+}
+
 describe('isRawTextBody', () => {
   test('accepts raw text subtypes', () => {
     for (const type of [
@@ -49,6 +60,15 @@ describe('parser', () => {
     expect(ctx.res.body).toEqual({ id: 7 });
   });
 
+  test('parses JSON without a readable response body', async () => {
+    const ctx = context();
+    const response = withoutReadableBody(Response.json({ id: 7 }));
+
+    await parser()(response, ctx);
+
+    expect(ctx.res.body).toEqual({ id: 7 });
+  });
+
   test('leaves an empty JSON response body undefined', async () => {
     const ctx = context('json');
     await parser()(
@@ -77,6 +97,15 @@ describe('parser', () => {
     expect(ctx.res.body).toBe('<h1>hi</h1>');
   });
 
+  test('parses text without a readable response body', async () => {
+    const ctx = context('txt');
+    const response = withoutReadableBody(new Response('plain body'), undefined);
+
+    await parser()(response, ctx);
+
+    expect(ctx.res.body).toBe('plain body');
+  });
+
   test('falls back to text when no response type is set', async () => {
     const ctx = context();
     await parser()(new Response('plain body'), ctx);
@@ -93,6 +122,77 @@ describe('parser', () => {
     await parser()(response, ctx);
 
     expect(ctx.res.body).toBeInstanceOf(Blob);
+  });
+
+  test('parses an attachment without a readable response body', async () => {
+    const ctx = context();
+    const response = withoutReadableBody(
+      new Response('file-contents', {
+        headers: {
+          'Content-Disposition': 'attachment; filename="report.txt"',
+        },
+      }),
+    );
+
+    await parser()(response, ctx);
+
+    expect(await (ctx.res.body as Blob).text()).toBe('file-contents');
+  });
+
+  test.each([
+    204, 205, 304,
+  ])('leaves a bodyless %s response undefined', async (status) => {
+    const ctx = context('txt');
+    const receiver = () => {
+      throw new Error('bodyless responses must not notify a receiver');
+    };
+
+    await parser()(new Response(null, { status }), ctx, { receiver });
+
+    expect(ctx.res.body).toBeUndefined();
+    expect(ctx.res.stream).toBeUndefined();
+  });
+
+  test('leaves a HEAD response body undefined', async () => {
+    const ctx = context('txt');
+    const response = new Response('ignored');
+    ctx.req.method = 'HEAD';
+
+    await parser()(response, ctx, {
+      receiver: () => {
+        throw new Error('HEAD responses must not notify a receiver');
+      },
+    });
+
+    expect(ctx.res.body).toBeUndefined();
+    expect(ctx.res.stream).toBeUndefined();
+    expect(response.bodyUsed).toBe(false);
+  });
+
+  test('rejects a receiver when no readable response body is available', async () => {
+    const ctx = context('txt');
+    const response = withoutReadableBody(new Response('buffered'));
+
+    await expect(
+      parser()(response, ctx, { receiver: () => undefined }),
+    ).rejects.toThrow('Drive receiver requires a readable response body');
+    expect(response.bodyUsed).toBe(false);
+  });
+
+  test('parses a non-ok response instead of entering receiver mode', async () => {
+    const ctx = context();
+    const response = withoutReadableBody(
+      Response.json({ error: 'failed' }, { status: 400 }),
+    );
+
+    await parser()(response, ctx, {
+      receiver: () => {
+        throw new Error('non-ok responses must not notify a receiver');
+      },
+    });
+
+    expect(ctx.res.body).toEqual({ error: 'failed' });
+    expect(response.bodyUsed).toBe(true);
   });
 
   test('leaves unknown response body types undefined', async () => {
