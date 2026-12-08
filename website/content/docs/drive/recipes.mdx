@@ -51,6 +51,37 @@ import type { CsrfOptions } from '@momots/drive/recipes/csrf';
 import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 ```
 
+The second argument to `csrf()` can provide a Fetch-compatible sender; when omitted, it uses
+`globalThis.fetch`:
+
+```ts
+declare function csrf(
+  options: CsrfOptions,
+  fetcher?: SendFetcher,
+): DriveStageSend;
+```
+
+For example, an Expo Native application can explicitly use `expo/fetch` with absolute URLs:
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+
+const origin = 'https://api.example.com';
+const api = new Drive({
+  stages: {
+    send: csrf(
+      {
+        origin,
+        token: () => readCsrfToken(),
+      },
+      expoFetch,
+    ),
+  },
+});
+
+await api.post(`${origin}/api/profile`);
+```
+
 ### Options and evaluation timing
 
 | Option | Type | Behavior |
@@ -58,6 +89,7 @@ import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 | `origin` | `Realizable<string>` | Required string or synchronous no-argument function, evaluated once before each send |
 | `header` | `Realizable<string>` | Defaults to `X-CSRF-Token`; evaluated once per send after origin validation |
 | `token` | `({ signal }) => string \| null \| undefined \| Promise<string \| null \| undefined>` | Called again for every protected request; sending waits for its result |
+| Second argument `fetcher` | `SendFetcher` | Optional request sender; defaults to `globalThis.fetch` |
 
 `Realizable<string>` comes from `@momots/core` and means `string | (() => string)`. Resolvers are not run when creating
 the client, so later requests can read updated application configuration. Keep `origin` and `header` resolvers
@@ -129,8 +161,9 @@ Ordinary middleware, parsers, receivers, manual cancellation, and default timeou
 configuration for cross-origin cookie requests.
 
 `csrf()` and `repeat()` both return `DriveStageSend`; only one `stages.send` can currently be selected.
-Specifying `stages.send` on an individual request overrides the instance configuration and replaces this recipe. This version does not provide
-automatic token refresh or retries.
+The fetcher passed to `csrf()` sends only this recipe's request and is not forwarded to `repeat()`. Specifying
+`stages.send` on an individual request overrides the instance configuration and replaces this recipe. This
+version does not provide automatic token refresh or retries.
 
 Servers must validate tokens on protected requests; adding a client header does not replace server-side protection.
 Prefer the backend framework's existing CSRF mechanism; see

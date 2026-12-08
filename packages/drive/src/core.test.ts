@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, expectTypeOf, test } from 'bun:test';
 
+import { TimeoutError } from '@momots/core';
+
 import { Drive as DriveCore } from './core';
 import type {
   DriveBodyParse,
@@ -496,20 +498,31 @@ describe('Drive timeout', () => {
   });
 
   test('aborts the request once the timeout elapses', async () => {
-    respond(
-      (_url, init) =>
-        new Promise<Response>((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(new DOMException('Aborted', 'AbortError')),
-          );
-        }),
-    );
+    let signal: AbortSignal | undefined;
+    respond((_url, init) => {
+      signal = init.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal?.reason), {
+          once: true,
+        });
+      });
+    });
 
     const drive = new Drive();
+    let failure: unknown;
 
-    await expect(
-      drive.get('https://api.test/slow', undefined, { timeout: 10 }),
-    ).rejects.toThrow();
+    try {
+      await drive.get('https://api.test/slow', undefined, { timeout: 10 });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBe(signal?.reason);
+    expect(failure).toBeInstanceOf(TimeoutError);
+    expect(failure).toMatchObject({
+      name: 'TimeoutError',
+      milliseconds: 10,
+    });
   });
 
   test('merges a caller-provided signal with the timeout signal', async () => {
@@ -744,6 +757,15 @@ describe('Drive response', () => {
 });
 
 describe('Drive customization', () => {
+  test('omits the request id without a stamp generator', async () => {
+    const ctx = await new Drive().request({
+      api: 'https://api.test/users',
+    });
+
+    expect(ctx.req.id).toBeUndefined();
+    expect(Object.hasOwn(ctx.req, 'id')).toBe(false);
+  });
+
   test('uses a custom stringifier for the request body', async () => {
     const drive = new Drive({
       stringifier: () => (value) => `custom:${JSON.stringify(value)}`,

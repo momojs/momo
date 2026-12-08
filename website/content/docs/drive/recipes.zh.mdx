@@ -51,6 +51,36 @@ import type { CsrfOptions } from '@momots/drive/recipes/csrf';
 import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 ```
 
+`csrf()` 的第二参数可以指定兼容 Fetch 的发送函数，省略时使用 `globalThis.fetch`：
+
+```ts
+declare function csrf(
+  options: CsrfOptions,
+  fetcher?: SendFetcher,
+): DriveStageSend;
+```
+
+例如 Expo Native 应用可以显式使用 `expo/fetch`，同时传入绝对 URL：
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+
+const origin = 'https://api.example.com';
+const api = new Drive({
+  stages: {
+    send: csrf(
+      {
+        origin,
+        token: () => readCsrfToken(),
+      },
+      expoFetch,
+    ),
+  },
+});
+
+await api.post(`${origin}/api/profile`);
+```
+
 ### 参数与求值时机
 
 | 参数 | 类型 | 行为 |
@@ -58,6 +88,7 @@ import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 | `origin` | `Realizable<string>` | 必填；字符串或无参同步函数，每次发送前求值一次 |
 | `header` | `Realizable<string>` | 默认 `X-CSRF-Token`；通过来源校验后，每次发送前求值一次 |
 | `token` | `({ signal }) => string \| null \| undefined \| Promise<string \| null \| undefined>` | 每次受保护请求重新调用，等待结果后才发送 |
+| 第二参数 `fetcher` | `SendFetcher` | 可选；实际发送请求，默认 `globalThis.fetch` |
 
 `Realizable<string>` 来自 `@momots/core`，表示 `string | (() => string)`。创建客户端时
 不会执行 resolver；后续请求可以读取应用更新后的配置。`origin` 与 `header` 的 resolver
@@ -129,8 +160,9 @@ headers，异步期间对原 Context 的改写不会改变本次发送目标。
 配置由应用决定。
 
 `csrf()` 与 `repeat()` 都返回 `DriveStageSend`，当前只能选择一个 `stages.send`。
-单次请求重新指定 `stages.send` 会覆盖实例配置，也会替换掉这份 recipe。此版本不提供
-自动刷新 token 或失败重试。
+传给 `csrf()` 的 fetcher 只负责这份 recipe 的发送，不会传递给 `repeat()`。单次请求重新
+指定 `stages.send` 会覆盖实例配置，也会替换掉这份 recipe。此版本不提供自动刷新 token
+或失败重试。
 
 服务端必须验证受保护请求的 token；客户端附加 header 本身不能代替服务端防护。
 优先接入后端框架已有的 CSRF 机制，参见

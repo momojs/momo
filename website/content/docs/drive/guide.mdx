@@ -8,8 +8,8 @@ This page precisely defines Drive's public API. If you are deciding which entry 
 [Getting started](/docs/drive); to build a client through an example, read the [tutorial](/docs/drive/tutorial).
 
 Relative URLs in snippets assume a same-origin browser environment. Drive has no `baseURL`; the current Fetch runtime determines
-whether a target can be sent. Bun/Node.js generally require absolute URLs. Undefined domain types and functions represent
-application dependencies.
+whether a target can be sent. Bun, Node.js, and Expo Native generally require absolute URLs. Undefined domain types and functions
+represent application dependencies.
 
 ## Public entry points
 
@@ -22,6 +22,8 @@ import {
   isRawTextBody,
   parser,
   repeat,
+  sender,
+  type SendFetcher,
   toSearchParams,
 } from "@momots/drive";
 ```
@@ -35,7 +37,7 @@ The package also provides these subpaths for importing specific capabilities. Th
 | `@momots/drive/context` | `DriveContext` |
 | `@momots/drive/parser` | Default parser, `isRawTextBody`, and related types |
 | `@momots/drive/recipes/csrf` | `csrf`, `CsrfTokenMissingError`, and `CsrfOptions`; see [Recipes](/docs/drive/recipes#csrf) |
-| `@momots/drive/stages` | Optional stages, currently including `repeat` |
+| `@momots/drive/stages` | Optional stages including `sender`, `SendFetcher`, and `repeat` |
 | `@momots/drive/stages/repeat` | `repeat` |
 | `@momots/drive/types` | Type definitions, including some low-level helpers |
 
@@ -83,7 +85,7 @@ middleware.
 | Field | Type | Purpose |
 | --- | --- | --- |
 | `middlewares` | `DriveMiddlewareEntry[]` | Pre-register middleware |
-| `stamp` | `() => string` | Generate `req.id` |
+| `stamp` | `() => string` | Optional; generate `req.id` when configured; omitted by default |
 | `parser` | `<T>() => DriveBodyParse<T>` | Create the default response parser |
 | `stringifier` | `() => DriveDataStringify` | Create the JSON serializer |
 | `stages.prepare` | `DriveStagePrepare` | Replace request preparation |
@@ -393,15 +395,15 @@ declare class DriveContext<T = unknown> {
 | `api` | `string` | Actual target; may differ from input after query encoding |
 | `url` | `URL \| null` | Parsed input api when it is an absolute URL |
 | `path` | `string` | Pathname used for matching, without query or fragment |
-| `req` | `DriveRequest` | Request ID and standard Fetch initialization state |
+| `req` | `DriveRequest` | Standard Fetch initialization state, optionally including a request ID |
 | `data` | `object \| undefined` | Automatic input awaiting encoding |
 | `query` | `URLSearchParams \| undefined` | Explicit query awaiting encoding |
 | `json` | `unknown` | Explicit JSON awaiting encoding |
 | `res` | Response state object | raw, status, headers, body, stream, etc. |
 
 `url` and `path` describe the target at Context creation and are used for matching; later query encoding or changes to
-`api` do not recompute them. `api` is the sendable target. The request ID is `req.id`, and Context normalizes headers
-to `Headers`.
+`api` do not recompute them. `api` is the sendable target. When `stamp` is configured, the request ID is available as
+the optional `req.id` field; without it, the field is absent. Context normalizes headers to `Headers`.
 
 ### `encode()`
 
@@ -456,15 +458,20 @@ const parse = parser();
 
 Default behavior follows this priority order:
 
-1. If `response.ok === true`, `response.body !== null`, and a receiver is supplied, provide
-   `res.stream` without filling `res.body`;
-2. If the response has no body, leave `res.body` as `undefined`;
-3. If `Content-Disposition` contains the case-sensitive lowercase substring `attachment`, parse a `Blob`;
-4. Parse `application/json` or media types ending in `+json` as JSON; empty content remains `undefined`;
-5. Without Content-Type, or when the decoded category matches `isRawTextBody()`, parse text;
+1. `HEAD` requests and responses with status `204`, `205`, or `304` have no body; leave both
+   `res.body` and `res.stream` as `undefined`;
+2. If `response.ok === true` and a receiver is supplied, expose a readable `response.body` as
+   `res.stream` without filling `res.body`; throw `TypeError` when no readable stream is available;
+3. If `Content-Disposition` contains the case-sensitive lowercase substring `attachment`, call
+   `response.blob()` and store the resulting `Blob`;
+4. For `application/json` or media types ending in `+json`, call `response.text()` and parse JSON;
+   empty content remains `undefined`;
+5. Without Content-Type, or when the decoded category matches `isRawTextBody()`, call
+   `response.text()` and store the text;
 6. Leave unrecognized binary types as `undefined` for a `request()` caller or custom parser to handle.
 
 Non-`ok` responses skip receiver mode and continue with the subsequent content-type parsing rules.
+Ordinary JSON, text, and attachment parsing does not depend on `response.body` exposing a readable stream.
 
 Custom parsers use the same signature and are supplied with `parser: () => customParse`. Progress occurs only if they explicitly
 read `options.receiver` and construct a monitored stream; Drive does not automatically attach the default
@@ -552,6 +559,33 @@ these responsibilities.
 ```ts
 type DriveStageSend = <T>() => DriveMiddleware<T>;
 ```
+
+`sender()` wraps a Fetch-compatible function as a send stage:
+
+```ts
+interface SendFetcher {
+  (api: string, request: DriveRequest): Promise<Response>;
+}
+
+declare function sender(fetcher?: SendFetcher): DriveStageSend;
+```
+
+When `fetcher` is omitted, it uses `globalThis.fetch`. For example, an Expo native app can explicitly
+select `expo/fetch`:
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
+
+const drive = new Drive({
+  stages: {
+    send: sender(expoFetch),
+  },
+});
+```
+
+`sender()` is a complete send stage and cannot occupy `stages.send` together with `repeat()`; currently,
+`repeat()` still uses the runtime global Fetch. `csrf()` accepts the same fetcher as its second argument.
 
 Custom send must supply these fields **before** calling `next()`:
 
@@ -705,7 +739,7 @@ Major types exported from the root, grouped by purpose:
 | Responses | `DriveFetchedResponse`, `DriveFetchedContext`, `DriveBodyParse`, `DriveReceiver`, `RawTextBodyType` |
 | Context and middleware | `DriveContextSnap`, `DrivePattern`, `DrivePredicate`, `DriveNext`, `DriveMiddleware`, `DriveMiddlewareEntry` |
 | Configuration | `DriveParams`, `DriveConstructorParams`, `DriveDataStringify` |
-| Stages | `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive`, `DriveRepeatPolicy` |
+| Stages | `SendFetcher`, `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive`, `DriveRepeatPolicy` |
 
 `@momots/drive/types` additionally exports low-level helpers used to compose public types, such as
 `ExtraOptions` and `DriveTarget`. Ordinary callers rarely need to depend on them directly.

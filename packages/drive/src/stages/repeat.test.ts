@@ -331,12 +331,13 @@ describe('repeat send stage', () => {
   test('aborts while waiting for the next attempt', async () => {
     const fixture = respond();
     const controller = new AbortController();
+    const reason = new Error('stopped');
     const drive = new Drive({
       stages: {
         send: repeat({
           eligible: (attempt) => attempt < 2,
           delay: () => {
-            queueMicrotask(() => controller.abort(new Error('stopped')));
+            queueMicrotask(() => controller.abort(reason));
             return 60_000;
           },
         }),
@@ -345,7 +346,7 @@ describe('repeat send stage', () => {
 
     await expect(
       drive.get(fixture.url, undefined, { signal: controller.signal }),
-    ).rejects.toThrow('stopped');
+    ).rejects.toBe(reason);
     expect(fixture.calls).toBe(1);
   });
 

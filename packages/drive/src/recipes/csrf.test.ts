@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { Drive } from '../core';
-import type { DriveMiddleware } from '../types';
+import type { DriveMiddleware, DriveRequest } from '../types';
 import type { CsrfOptions } from './csrf';
 import { CsrfTokenMissingError, csrf } from './csrf';
 
@@ -75,6 +75,74 @@ afterAll(() => {
 });
 
 describe('CSRF send recipe', () => {
+  test('sends through the supplied fetcher', async () => {
+    const controller = new AbortController();
+    Object.defineProperty(controller.signal, 'throwIfAborted', {
+      configurable: true,
+      value: undefined,
+    });
+    let captured:
+      | {
+          api: string;
+          request: DriveRequest;
+        }
+      | undefined;
+    const drive = new Drive({
+      stages: {
+        send: csrf(
+          {
+            origin: 'https://api.test',
+            token: () => 'current-token',
+          },
+          async (api, request) => {
+            captured = { api, request };
+            return Response.json({ ok: true });
+          },
+        ),
+      },
+    });
+
+    const context = await drive.request<{ ok: boolean }>({
+      api: 'https://api.test/profile',
+      method: 'POST',
+      signal: controller.signal,
+    });
+
+    expect(captured?.api).toBe('https://api.test/profile');
+    expect(captured?.request.headers.get('X-CSRF-Token')).toBe('current-token');
+    expect(context.res.body).toEqual({ ok: true });
+  });
+
+  test('does not call the supplied fetcher for an aborted request', async () => {
+    const controller = new AbortController();
+    const reason = new Error('already cancelled');
+    let calls = 0;
+    controller.abort(reason);
+    const drive = new Drive({
+      stages: {
+        send: csrf(
+          {
+            origin: 'https://api.test',
+            token: () => 'current-token',
+          },
+          async () => {
+            calls += 1;
+            return Response.json({ ok: true });
+          },
+        ),
+      },
+    });
+
+    await expect(
+      drive.request({
+        api: 'https://api.test/profile',
+        method: 'POST',
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(reason);
+    expect(calls).toBe(0);
+  });
+
   test('protects inferred POST and preserves the normal response pipeline', async () => {
     const fixture = respond();
     const context = await client(fixture).request<{ ok: boolean }>({
@@ -382,6 +450,10 @@ describe('CSRF send recipe', () => {
   test('passes signal to the token getter and stops after cancellation', async () => {
     const fixture = respond();
     const controller = new AbortController();
+    Object.defineProperty(controller.signal, 'throwIfAborted', {
+      configurable: true,
+      value: undefined,
+    });
     const reason = new Error('cancelled while resolving token');
     const entered = Promise.withResolvers<void>();
     const token = Promise.withResolvers<string>();

@@ -1,5 +1,6 @@
 import { realize } from '@momots/core';
 
+import { aborted } from '../error';
 import type {
   DriveMiddleware,
   DriveRepeatPolicy,
@@ -16,10 +17,7 @@ function discard(response: Response): void {
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(
-        signal.reason ??
-          new DOMException('The operation was aborted', 'AbortError'),
-      );
+      reject(aborted(signal));
       return;
     }
 
@@ -29,10 +27,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     }, ms);
     const abort = () => {
       clearTimeout(timer);
-      reject(
-        signal?.reason ??
-          new DOMException('The operation was aborted', 'AbortError'),
-      );
+      reject(aborted(signal));
     };
     signal?.addEventListener('abort', abort, { once: true });
   });

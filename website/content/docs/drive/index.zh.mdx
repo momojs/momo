@@ -94,11 +94,31 @@ bun add @momots/drive@alpha @momots/core@alpha remeda
 `@momots/core` 与 `remeda` 是 peer dependencies，需要由应用一并安装。
 
 Drive 面向提供现代 Fetch 与 Stream API 的运行时，主要包括 Bun、现代浏览器和现代
-Node.js。若运行时缺少相应 Web API，应由应用提供兼容层。
+Node.js。Expo 原生应用的基础请求可以通过 `sender(expoFetch)` 使用 `expo/fetch`；若
+运行时缺少相应 Web API，应由应用提供兼容层。
 
 Drive 不提供 `baseURL`，也不会自行解析相对地址。浏览器通常可以按当前 origin 发送
-`/api/...`；Bun 与 Node.js 通常需要绝对 URL。下方网站示例假设运行在浏览器同源环境，
-未定义的 `getToken()` 等标识符代表应用侧依赖。
+`/api/...`；Bun、Node.js 与 Expo Native 通常需要绝对 URL。下方网站示例假设运行在
+浏览器同源环境，未定义的 `getToken()` 等标识符代表应用侧依赖。
+
+Expo 应用可以通过 `sender()` 显式选择 `expo/fetch`，避免依赖全局 Fetch 配置：
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
+
+const origin = 'https://api.example.com';
+const drive = new Drive({
+  stages: {
+    send: sender(expoFetch),
+  },
+});
+
+const profile = await drive.get(`${origin}/api/profile`);
+```
+
+`sender()` 只替换普通发送阶段；`repeat()` 是另一个完整 send stage，当前仍使用运行时的
+全局 Fetch。
 
 ### 创建客户端
 

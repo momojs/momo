@@ -243,7 +243,9 @@ async function audited<T>(api: string): Promise<T | undefined> {
 ```
 
 `request()` 返回的 body 是可选的。若领域函数承诺 `Promise<T>`，应先验证
-body 存在或完成运行时 schema 校验。
+body 存在或完成运行时 schema 校验。`req.id` 同样是可选字段；只有创建 Drive 时配置
+`stamp` 才会生成。若审计系统要求请求标识，应配置 `stamp` 或在保存前处理
+`undefined`。
 
 ## 对幂等请求按响应状态重复发送
 

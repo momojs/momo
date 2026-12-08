@@ -17,7 +17,6 @@ import {
   encodeJson,
   encodeQuery,
 } from './utils/codec';
-import { stamp } from './utils/stamp';
 
 function parseUrl(api: string): URL | null {
   if (typeof URL.parse === 'function') return URL.parse(api);
@@ -85,11 +84,11 @@ export class DriveContext<T = unknown> {
   ) {
     const source = params ?? {};
     const {
+      id,
       data,
       query,
       json,
       headers,
-      id = stamp(),
       ...rest //
     } = source;
 
@@ -101,9 +100,9 @@ export class DriveContext<T = unknown> {
     this.path = parsePath(api, this.url);
 
     this.req = {
-      id,
       ...rest,
       headers: new Headers(headers),
+      ...(id === undefined ? {} : { id }),
     };
   }
 

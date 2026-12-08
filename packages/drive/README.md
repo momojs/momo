@@ -47,8 +47,22 @@ export const UserApi = {
 ```
 
 Drive does not add a base URL. Relative URLs work only when the host Fetch has
-a base, usually in a browser page; Bun and Node.js callers should normally use
-absolute URLs. `getToken()` above represents application code.
+a base, usually in a browser page; Bun, Node.js, and Expo Native callers should
+normally use absolute URLs. `getToken()` above represents application code.
+
+Expo Native applications can explicitly select `expo/fetch` with a send stage:
+
+```ts
+import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
+
+const drive = new Drive({
+  stages: { send: sender(expoFetch) },
+});
+```
+
+This replaces the ordinary send stage. `repeat` is a separate complete send
+stage and currently continues to use the runtime global Fetch.
 
 ## API model
 
@@ -79,6 +93,8 @@ a known empty response and `T | undefined` when a body is optional.
 - Drive does not turn `4xx` or `5xx` into errors automatically.
 - `request()` always exposes `res.raw`, `res.status`, and `res.headers` after it
   resolves; `res.body` remains optional.
+- Drive generates `req.id` only when the instance configures a `stamp`
+  generator; otherwise the initial request omits it.
 - Streaming uses `request()` because the caller must consume `res.stream`;
   helpers and `exec()` do not accept `receiver`.
 - A custom `send` stage must provide `raw`, `status`, and `headers` before it
