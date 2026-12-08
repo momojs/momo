@@ -119,7 +119,7 @@ export type ExtraOptions<T> = {
 } & Pick<DriveParams, 'stringifier' | 'stages'>;
 
 export type DriveRequest = {
-  id: string;
+  id?: string;
   headers: Headers;
 } & Omit<RequestInit, 'headers'>;
 

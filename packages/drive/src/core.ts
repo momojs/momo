@@ -1,5 +1,5 @@
 import type { Realizable } from '@momots/core';
-import { realize } from '@momots/core';
+import { realize, TimeoutError } from '@momots/core';
 import { isArray, isFunction, isObjectType } from 'remeda';
 
 import { DriveContext } from './context';
@@ -25,7 +25,6 @@ import type {
 } from './types';
 import { compose } from './utils/compose';
 import { filtering } from './utils/match';
-import { stamp } from './utils/stamp';
 import { stringifier } from './utils/stringifier';
 
 const methods = [
@@ -133,13 +132,13 @@ type DriveArgs<T> =
 export class Drive implements DriveHttp {
   private middlewares: DriveMiddlewareEntry[] = [];
 
-  private stamp: Realizable<string> = stamp;
+  private readonly stamp?: Realizable<string>;
 
-  private parser: <T>() => DriveBodyParse<T> = parser;
+  private readonly parser: <T>() => DriveBodyParse<T> = parser;
 
-  private stringifier: Realizable<DriveDataStringify> = stringifier;
+  private readonly stringifier: Realizable<DriveDataStringify> = stringifier;
 
-  private prepare: DriveStagePrepare =
+  private readonly prepare: DriveStagePrepare =
     ({ stringify, timeout }) =>
     async (ctx, next) => {
       ctx.encode({ stringify });
@@ -159,10 +158,7 @@ export class Drive implements DriveHttp {
 
       const controller = new AbortController();
       const timer = setTimeout(
-        () =>
-          controller.abort(
-            new DOMException('The operation timed out', 'TimeoutError'),
-          ),
+        () => controller.abort(new TimeoutError(ms)),
         ms,
       );
       signals.push(controller.signal);
