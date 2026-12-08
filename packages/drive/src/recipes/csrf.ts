@@ -2,6 +2,8 @@ import type { Nil, Realizable } from '@momots/core';
 import { cardinality, eliminate, realize } from '@momots/core';
 import { isString } from 'remeda';
 
+import { aborted } from '../error';
+import type { SendFetcher } from '../stages/sender';
 import type { DriveRequest, DriveStageSend } from '../types';
 
 export interface CsrfOptions {
@@ -63,12 +65,22 @@ function toSnapshot(req: DriveRequest) {
   };
 }
 
-/** 可选的 send recipe；在 prepare 后检查请求，随后调用原生 Fetch。 */
-export function csrf({
-  token,
-  origin,
-  header = 'X-CSRF-Token',
-}: CsrfOptions): DriveStageSend {
+/**
+ * 创建在 prepare 后校验请求并附加 CSRF token 的发送阶段。
+ *
+ * @param options 可信 origin、token 解析器与可选 header 名称。
+ * @param fetcher Fetch-compatible 请求函数，默认使用 globalThis.fetch。
+ * @returns Drive 发送阶段。
+ * @example
+ * const send = csrf({
+ *   origin: 'https://api.example.com',
+ *   token: () => readToken(),
+ * });
+ */
+export function csrf(
+  { token, origin, header = 'X-CSRF-Token' }: CsrfOptions,
+  fetcher: SendFetcher = globalThis.fetch,
+): DriveStageSend {
   return () => async (context, next) => {
     const { api } = context;
 
@@ -76,7 +88,7 @@ export function csrf({
 
     const { method, signal } = context.req;
 
-    signal?.throwIfAborted();
+    aborted(signal, 'throw');
 
     const target = toTarget(api);
 
@@ -111,17 +123,17 @@ export function csrf({
       const value = await realize(token, {
         signal: eliminate(req.signal, null),
       });
-      req.signal?.throwIfAborted();
+      aborted(req.signal, 'throw');
       if (!isNonEmptyString(value)) {
         throw new CsrfTokenMissingError();
       }
       req.headers.set(name, value);
     }
 
-    req.signal?.throwIfAborted();
+    aborted(req.signal, 'throw');
     context.api = target.href;
     context.req = req;
-    const response = await fetch(target.href, req);
+    const response = await fetcher(target.href, req);
     context.res.raw = response;
     context.decode(response);
     await next();
