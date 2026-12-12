@@ -3,7 +3,7 @@
 `@momots/host` provides utilities for storage, binary data, Fetch, CSS, and DOM
 APIs.
 
-Current release: `0.1.0-beta.4` (`beta` tag).
+Current release: `0.1.0-beta.5` (`beta` tag).
 
 ## Install
 
@@ -95,7 +95,7 @@ const fingerprint = await projection();
 ## Subpath Imports
 
 ```ts
-import { AESCodec, bytesToHex } from "@momots/host/buffer";
+import { AESCBCCodec, AESCodec, bytesToHex } from "@momots/host/buffer";
 import { measureText } from "@momots/host/canvas";
 import { toRGB } from "@momots/host/css/to-rgb";
 import { toCurl } from "@momots/host/fetch";

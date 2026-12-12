@@ -4,10 +4,6 @@ import type { MemoizeEntry } from './memoize';
 import { memoize } from './memoize';
 import type { MomoStorage } from './storage';
 
-const keyOf = (namespace: string, key = '') => {
-  return JSON.stringify([namespace, key]);
-};
-
 const createStorage = <T>() => {
   const entries = new Map<string, MemoizeEntry<T>>();
   const storage: MomoStorage<MemoizeEntry<T>> = {
@@ -39,7 +35,9 @@ describe('memoize', () => {
       },
       del: async () => undefined,
     };
-    const load = memoize('set', async () => 'fresh', {
+    const load = memoize({
+      handler: async () => 'fresh',
+      key: 'set',
       storage,
       strict,
     });
@@ -84,11 +82,12 @@ describe('memoize', () => {
         throw failure;
       },
     };
-    const load = memoize('remove', async () => 'fresh', {
+    const load = memoize({
+      handler: async () => 'fresh',
+      key: 'remove:shared',
       storage,
       strict,
       expired: 0,
-      key: () => 'shared',
       cooldown: { duration: 0, miss: () => true },
     });
     const result = load();
@@ -126,24 +125,21 @@ describe('memoize', () => {
     const sourceError = new Error('source failed');
     const { entries, storage } = createStorage<number>();
     const cached = { body: 1, at: 1000, until: 10_000 };
-    entries.set(keyOf('failure', 'shared'), cached);
+    entries.set('failure:shared', cached);
     let calls = 0;
-    const load = memoize(
-      'failure',
-      async (_required: number): Promise<number> => {
+    const load = memoize({
+      handler: async (_required: number): Promise<number> => {
         calls += 1;
         throw sourceError;
       },
-      {
-        storage,
-        strict: true,
-        key: () => 'shared',
-        cooldown: {
-          duration: 1,
-          miss: (body, required) => body < required,
-        },
+      key: 'failure:shared',
+      storage,
+      strict: true,
+      cooldown: {
+        duration: 1,
+        miss: (body, required) => body < required,
       },
-    );
+    });
 
     try {
       let caught: unknown;
@@ -153,7 +149,7 @@ describe('memoize', () => {
         caught = error;
       }
       expect(caught).toBe(sourceError);
-      expect(entries.get(keyOf('failure', 'shared'))).toEqual(cached);
+      expect(entries.get('failure:shared')).toEqual(cached);
 
       now = 2500;
       await expect(load(2)).resolves.toBe(1);
@@ -165,20 +161,21 @@ describe('memoize', () => {
 
   test('uses the inner deadline as the authoritative TTL', async () => {
     const { entries, storage } = createStorage<string>();
-    entries.set(keyOf('ttl'), {
+    entries.set('ttl', {
       body: 'stale',
       at: Date.now() - 2000,
       until: Date.now() - 1000,
     });
     let calls = 0;
-    const load = memoize(
-      'ttl',
-      async () => {
+    const load = memoize({
+      handler: async () => {
         calls += 1;
         return 'fresh';
       },
-      { storage, expired: 60 },
-    );
+      key: 'ttl',
+      storage,
+      expired: 60,
+    });
 
     await expect(load()).resolves.toBe('fresh');
     expect(calls).toBe(1);
@@ -186,74 +183,97 @@ describe('memoize', () => {
 
   test('removes a physically present record whose inner deadline expired', async () => {
     const { entries, storage } = createStorage<string>();
-    entries.set(keyOf('stale'), {
+    entries.set('stale', {
       body: 'stale',
       at: Date.now() - 2000,
       until: Date.now() - 1000,
     });
-    const load = memoize('stale', async () => 'fresh', {
+    const load = memoize({
+      handler: async () => 'fresh',
+      key: 'stale',
       storage,
       expired: 0,
     });
 
     await expect(load()).resolves.toBe('fresh');
-    expect(entries.has(keyOf('stale'))).toBeFalse();
+    expect(entries.has('stale')).toBeFalse();
   });
 
-  test('keeps namespace and logical key boundaries unambiguous', async () => {
-    const { storage } = createStorage<string>();
-    let firstCalls = 0;
-    let secondCalls = 0;
-    const first = memoize(
-      'a:b',
-      async () => {
-        firstCalls += 1;
-        return 'first';
+  test('uses a static complete key unchanged', async () => {
+    const { entries, storage } = createStorage<string>();
+    const load = memoize({
+      handler: async () => 'profile',
+      key: 'profile:current',
+      storage,
+    });
+
+    await expect(load()).resolves.toBe('profile');
+    expect([...entries.keys()]).toEqual(['profile:current']);
+  });
+
+  test('resolves a dynamic complete key from handler arguments', async () => {
+    const { entries, storage } = createStorage<string>();
+    const calls: number[] = [];
+    const load = memoize({
+      handler: async (id: number) => {
+        calls.push(id);
+        return `profile-${id}`;
       },
-      { storage, key: 'c' },
-    );
-    const second = memoize(
-      'a',
-      async () => {
+      key: (id) => JSON.stringify(['profile', id]),
+      storage,
+    });
+
+    await expect(load(1)).resolves.toBe('profile-1');
+    await expect(load(1)).resolves.toBe('profile-1');
+    await expect(load(2)).resolves.toBe('profile-2');
+    expect(calls).toEqual([1, 2]);
+    expect([...entries.keys()]).toEqual(['["profile",1]', '["profile",2]']);
+  });
+
+  test('makes callers responsible for complete key uniqueness', async () => {
+    const { storage } = createStorage<string>();
+    let secondCalls = 0;
+    const first = memoize({
+      handler: async () => 'first',
+      key: 'shared',
+      storage,
+    });
+    const second = memoize({
+      handler: async () => {
         secondCalls += 1;
         return 'second';
       },
-      { storage, key: 'b:c' },
-    );
+      key: 'shared',
+      storage,
+    });
 
     await expect(first()).resolves.toBe('first');
-    await expect(second()).resolves.toBe('second');
-    await expect(first()).resolves.toBe('first');
-    await expect(second()).resolves.toBe('second');
-    expect(firstCalls).toBe(1);
-    expect(secondCalls).toBe(1);
+    await expect(second()).resolves.toBe('first');
+    expect(secondCalls).toBe(0);
   });
 
   test('applies cooldown to a missing value until its window ends', async () => {
     let now = 1500;
     const clock = spyOn(Date, 'now').mockImplementation(() => now);
     const { entries, storage } = createStorage<number>();
-    entries.set(keyOf('cooldown', 'shared'), {
+    entries.set('cooldown:shared', {
       body: 1,
       at: 1000,
       until: 10_000,
     });
     let calls = 0;
-    const load = memoize(
-      'cooldown',
-      async (required: number) => {
+    const load = memoize({
+      handler: async (required: number) => {
         calls += 1;
         return required;
       },
-      {
-        storage,
-        key: () => 'shared',
-        cooldown: {
-          duration: 1,
-          miss: (body, required) => body < required,
-        },
+      key: 'cooldown:shared',
+      storage,
+      cooldown: {
+        duration: 1,
+        miss: (body, required) => body < required,
       },
-    );
+    });
 
     try {
       await expect(load(1)).resolves.toBe(1);
@@ -281,21 +301,18 @@ describe('memoize', () => {
       del: async () => undefined,
     };
     let calls = 0;
-    const load = memoize(
-      'latest',
-      async (_required: number): Promise<number> => {
+    const load = memoize({
+      handler: async (_required: number): Promise<number> => {
         calls += 1;
         throw new Error('handler should not run');
       },
-      {
-        storage,
-        key: () => 'shared',
-        cooldown: {
-          duration: 0,
-          miss: (body, required) => body < required,
-        },
+      key: 'latest:shared',
+      storage,
+      cooldown: {
+        duration: 0,
+        miss: (body, required) => body < required,
       },
-    );
+    });
 
     await expect(load(2)).resolves.toBe(2);
     expect(calls).toBe(0);
@@ -304,34 +321,33 @@ describe('memoize', () => {
   test('keeps Infinity entries and skips non-positive entries', async () => {
     const foreverStore = createStorage<string>();
     let foreverCalls = 0;
-    const forever = memoize(
-      'forever',
-      async () => {
+    const forever = memoize({
+      handler: async () => {
         foreverCalls += 1;
         return 'cached';
       },
-      {
-        storage: foreverStore.storage,
-        expired: Number.POSITIVE_INFINITY,
-      },
-    );
+      key: 'forever',
+      storage: foreverStore.storage,
+      expired: Number.POSITIVE_INFINITY,
+    });
 
     await expect(forever()).resolves.toBe('cached');
-    const foreverEntry = foreverStore.entries.get(keyOf('forever'));
+    const foreverEntry = foreverStore.entries.get('forever');
     expect(foreverEntry?.until).toBeNull();
     await expect(forever()).resolves.toBe('cached');
     expect(foreverCalls).toBe(1);
 
     const neverStore = createStorage<number>();
     let neverCalls = 0;
-    const never = memoize(
-      'never',
-      async () => {
+    const never = memoize({
+      handler: async () => {
         neverCalls += 1;
         return neverCalls;
       },
-      { storage: neverStore.storage, expired: 0 },
-    );
+      key: 'never',
+      storage: neverStore.storage,
+      expired: 0,
+    });
 
     await expect(never()).resolves.toBe(1);
     await expect(never()).resolves.toBe(2);
@@ -351,7 +367,9 @@ describe('memoize', () => {
         removals += 1;
       },
     };
-    const load = memoize('remove-missing', async () => 'fresh', {
+    const load = memoize({
+      handler: async () => 'fresh',
+      key: 'remove-missing',
       storage,
       expired,
     });
@@ -375,14 +393,14 @@ describe('memoize', () => {
       },
     };
     let calls = 0;
-    const load = memoize(
-      'sync',
-      async () => {
+    const load = memoize({
+      handler: async () => {
         calls += 1;
         return calls;
       },
-      { storage },
-    );
+      key: 'sync',
+      storage,
+    });
 
     await expect(load()).resolves.toBe(1);
     await expect(load()).resolves.toBe(1);
@@ -396,18 +414,15 @@ describe('memoize', () => {
     });
     const calls: number[] = [];
     const { storage } = createStorage<number>();
-    const load = memoize(
-      'flight',
-      async (value: number) => {
+    const load = memoize({
+      handler: async (value: number) => {
         calls.push(value);
         await gate;
         return value;
       },
-      {
-        storage,
-        key: () => 'shared',
-      },
-    );
+      key: 'flight:shared',
+      storage,
+    });
 
     const first = load(1);
     const second = load(2);
