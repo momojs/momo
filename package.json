@@ -28,7 +28,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "type-fest": "5.4.4"
+    "type-fest": "6.0.3"
   },
   "patchedDependencies": {
     "@tanstack/start-static-server-functions@1.167.17": "patches/@tanstack%2Fstart-static-server-functions@1.167.17.patch"

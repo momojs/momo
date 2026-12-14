@@ -32,7 +32,7 @@ export function isSafeInteger(
 ): data is SafeInteger;
 export function isSafeInteger(
   data: unknown,
-  options: { min?: number; max?: number } | undefined,
+  options: { min?: number | undefined; max?: number | undefined } | undefined,
 ): boolean;
 export function isSafeInteger(data: unknown): data is SafeInteger;
 export function isSafeInteger(
@@ -40,7 +40,7 @@ export function isSafeInteger(
   {
     min = Number.MIN_SAFE_INTEGER,
     max = Number.MAX_SAFE_INTEGER,
-  }: { min?: number; max?: number } = {},
+  }: { min?: number | undefined; max?: number | undefined } = {},
 ): boolean {
   return (
     isNumber(data) &&

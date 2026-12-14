@@ -22,10 +22,8 @@ import { baseOptions } from '@/lib/layout.shared';
 import { gitConfig, withBasePath } from '@/lib/shared';
 import { slugsToMarkdownPath, source } from '@/lib/source';
 
-export async function loadDocs(
-  params: { lang?: string } & Partial<Record<'_splat', string>>,
-) {
-  const slugs = params._splat?.split('/').filter(Boolean) ?? [];
+export async function loadDocs(params: { lang?: string; splat?: string }) {
+  const slugs = params.splat?.split('/').filter(Boolean) ?? [];
   const data = await loader({
     data: { slugs, lang: resolveLocale(params.lang) },
   });

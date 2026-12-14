@@ -7,7 +7,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 export interface UseStoragefyOptions {
   /** 每次写入时计算的过期秒数；省略时继承，`null` / `0` 清除。 */
-  expires?: Realizable<number | null>;
+  expires?: Realizable<number | null> | undefined;
 }
 
 /** 更新函数读取写入时最新的深度只读存储值；null 表示删除。 */

@@ -1,5 +1,6 @@
 import { isArray, merge } from 'remeda';
 
+import { optional } from '../cast/optional.js';
 import type { PlainObject } from '../types.js';
 import { defs } from './defs.js';
 import type { Names, TreeNode } from './types.js';
@@ -42,7 +43,7 @@ export function visit<
   const queue: QueueNode[] = tree.map((node) => ({
     node,
     depth: 0,
-    parent: undefined,
+    ...optional({ parent: undefined as CNode | undefined }),
   }));
 
   for (let head = 0; head < queue.length; head++) {

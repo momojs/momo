@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { useRender } from '@base-ui/react/use-render';
-import { AnimatePresence, motion, useAnimate } from 'motion/react';
+import { AnimatePresence, useAnimate } from 'motion/react';
 
+import { motion } from '../motion/component.js';
 import { useMotionUITheme } from '../motion/index.js';
 import { cva, cx } from '../tailwind/index.js';
 
@@ -41,11 +42,11 @@ export interface SkeletonState {
 export interface SkeletonProps
   extends useRender.ComponentProps<'div', SkeletonState> {
   /** Loop animation. Defaults to shimmer. */
-  variant?: SkeletonVariant;
+  variant?: SkeletonVariant | undefined;
   /** Seconds per loop. Non-finite or non-positive values use the default. */
-  duration?: number;
+  duration?: number | undefined;
   /** Corner radius. Defaults to md. */
-  shape?: SkeletonShape;
+  shape?: SkeletonShape | undefined;
 }
 
 const DEFAULT_DURATION = 2;
@@ -165,9 +166,9 @@ export function Skeleton({
 /** Props for a multi-line text placeholder. */
 export interface SkeletonTextProps extends Omit<SkeletonProps, 'shape'> {
   /** Number of lines. Values below one render a single line. */
-  lines?: number;
+  lines?: number | undefined;
   /** Width of the final line as a fraction of the full width. */
-  lastLineRatio?: number;
+  lastLineRatio?: number | undefined;
 }
 
 /**

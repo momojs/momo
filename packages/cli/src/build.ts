@@ -76,9 +76,9 @@ export async function build(options: BuildOptions = {}): Promise<void> {
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
     },
-    banner: options.banner,
+    ...(options.banner === undefined ? {} : { banner: options.banner }),
     entrypoints,
-    external,
+    ...(external === undefined ? {} : { external }),
     format: options.format ?? 'esm',
     naming: '[dir]/[name].[ext]',
     outdir: distRoot,

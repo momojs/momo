@@ -129,8 +129,13 @@ export interface ComboboxProps<
       | 'items'
       | 'filteredItems'
       | 'onValueChange'
+      | 'defaultValue'
+      | 'disabled'
+      | 'inputValue'
       | 'inline'
       | 'grid'
+      | 'readOnly'
+      | 'value'
       | 'virtualized'
     >,
     Pick<
@@ -140,33 +145,43 @@ export interface ComboboxProps<
   /** Unique, non-null values; use textValue when label contains JSX. */
   options: readonly ControlOption<T>[];
   /** Externally filtered values, for example from a remote search. */
-  filteredItems?: readonly T[];
-  size?: ControlSize;
+  filteredItems?: readonly T[] | undefined;
+  size?: ControlSize | undefined;
   /** Classes on the input group, matching the control size and theme. */
-  className?: string;
-  placeholder?: string;
+  className?: string | undefined;
+  placeholder?: string | undefined;
   /** Shows a clear-selection button. Defaults to false. */
-  clearable?: boolean;
+  clearable?: boolean | undefined;
   emptyText?: ReactNode;
   /** Replaces an option's visible content without replacing its selection behavior. */
-  renderOption?: (option: ControlOption<T>) => ReactNode;
-  slots?: {
-    [Name in keyof ComboboxSlots]?: Name extends OptionalSlot
-      ? ContentSlotConfig<ComboboxSlots[Name]>
-      : Exclude<ContentSlotConfig<ComboboxSlots[Name]>, false>;
-  };
-  portalProps?: Omit<ComboboxPortalProps, 'children' | 'keepMounted'>;
-  positionerProps?: Omit<
-    ComboboxPositionerProps,
-    'children' | 'hidden' | 'render'
-  >;
+  renderOption?: ((option: ControlOption<T>) => ReactNode) | undefined;
+  defaultValue?: ComboboxRootProps<T, Multiple>['defaultValue'] | undefined;
+  disabled?: ComboboxRootProps<T, Multiple>['disabled'] | undefined;
+  inputValue?: ComboboxRootProps<T, Multiple>['inputValue'] | undefined;
+  readOnly?: ComboboxRootProps<T, Multiple>['readOnly'] | undefined;
+  value?: ComboboxRootProps<T, Multiple>['value'] | undefined;
+  slots?:
+    | {
+        [Name in keyof ComboboxSlots]?: Name extends OptionalSlot
+          ? ContentSlotConfig<ComboboxSlots[Name]> | undefined
+          : Exclude<ContentSlotConfig<ComboboxSlots[Name]>, false> | undefined;
+      }
+    | undefined;
+  portalProps?:
+    | Omit<ComboboxPortalProps, 'children' | 'keepMounted'>
+    | undefined;
+  positionerProps?:
+    | Omit<ComboboxPositionerProps, 'children' | 'hidden' | 'render'>
+    | undefined;
   /** Motion owns the popup render element to preserve entrance and exit. */
-  popupProps?: Omit<ComboboxPopupProps, 'children' | 'hidden' | 'render'>;
-  listProps?: Omit<ComboboxListProps, 'children'>;
+  popupProps?:
+    | Omit<ComboboxPopupProps, 'children' | 'hidden' | 'render'>
+    | undefined;
+  listProps?: Omit<ComboboxListProps, 'children'> | undefined;
   /** Accepted selection changes; clear emits null for single selection or [] for multiple. */
-  onChange?: (value: ChangeValue<T, Multiple>) => void;
+  onChange?: ((value: ChangeValue<T, Multiple>) => void) | undefined;
   /** Base UI's full, cancelable selection event, called before onChange. */
-  onValueChange?: ComboboxRootProps<T, Multiple>['onValueChange'];
+  onValueChange?: ComboboxRootProps<T, Multiple>['onValueChange'] | undefined;
 }
 
 interface ComboboxOptionProps<T extends string | number> {
@@ -177,7 +192,7 @@ interface ComboboxOptionProps<T extends string | number> {
     | ContentSlotProps<ComboboxSlots['itemIndicator']>
     | false
     | undefined;
-  renderOption?: (option: ControlOption<T>) => ReactNode;
+  renderOption?: ((option: ControlOption<T>) => ReactNode) | undefined;
   highlight: HighlightRegistrar<HTMLElement>;
 }
 

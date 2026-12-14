@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 
+import { optional } from '@momots/core/cast/optional';
 import { Sparkles } from 'lucide-react';
 import type { Variants } from 'motion/react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -39,9 +40,11 @@ export function Hero() {
       <BackdropGlow />
 
       <motion.div
-        variants={reduced ? undefined : container}
-        initial={reduced ? undefined : 'hidden'}
-        animate={reduced ? undefined : 'show'}
+        {...optional({
+          variants: reduced ? undefined : container,
+          initial: reduced ? undefined : 'hidden',
+          animate: reduced ? undefined : 'show',
+        })}
         className='relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center text-center'
       >
         <motion.div

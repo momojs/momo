@@ -1,6 +1,6 @@
 import type { Realizable } from '@momots/core';
 import { realize, Singleflight } from '@momots/core';
-import type { Promisable } from 'type-fest';
+import type { AnyAsyncFunction, Promisable } from 'type-fest';
 
 import type { MomoStorage } from './storage/momo';
 
@@ -18,11 +18,8 @@ export type MemoizeCooldown<TRes, TArgs extends unknown[]> = {
   miss: (body: TRes, ...args: TArgs) => boolean;
 };
 
-/** 可由 `memoize` 包装的异步回源函数。 */
-export type AsyncHandler = (...args: never[]) => Promise<unknown>;
-
 /** `memoize` 的回源、完整缓存键、存储与缓存策略。 */
-export interface MemoizeOptions<F extends AsyncHandler> {
+export interface MemoizeOptions<F extends AnyAsyncFunction> {
   /** 未命中时执行的异步回源函数。 */
   handler: F;
   /** 完整缓存键，或根据 handler 参数计算完整缓存键。 */
@@ -48,7 +45,7 @@ export interface MemoizeOptions<F extends AsyncHandler> {
 }
 
 /** 保留原 handler 参数，并返回其 awaited 结果的缓存函数。 */
-export type Memoized<F extends AsyncHandler> = (
+export type Memoized<F extends AnyAsyncFunction> = (
   ...args: Parameters<F>
 ) => Promise<Awaited<ReturnType<F>>>;
 
@@ -74,7 +71,7 @@ export type Memoized<F extends AsyncHandler> = (
  * @param options 回源函数、完整缓存键、存储、TTL、冷却与写入错误策略。
  * @returns 共享同键回源调用的异步函数。
  */
-export function memoize<F extends AsyncHandler>(
+export function memoize<F extends AnyAsyncFunction>(
   options: MemoizeOptions<F>,
 ): Memoized<F> {
   type TArgs = Parameters<F>;

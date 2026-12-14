@@ -29,11 +29,12 @@ import {
 import type { MaybeArray, Realizable } from '@momots/core';
 import { realize } from '@momots/core';
 import type { HTMLMotionProps, Transition, Variants } from 'motion/react';
-import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { AnimatePresence, useIsPresent } from 'motion/react';
 import { createPortal } from 'react-dom';
 
 import { useAutoSize } from '../hooks/use-auto-size.js';
 import { useMergedRefs } from '../hooks/use-merged-refs.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import type { ContentSlotsProps } from '../shared/content.js';
 import { asContentSlots, hasContent } from '../shared/content.js';
@@ -239,9 +240,9 @@ export interface ToastRootState {
   limited: boolean;
   placement: ToastPlacement;
   swiping: boolean;
-  swipeDirection?: ToastSwipeDirection;
-  transitionStatus?: 'ending';
-  type?: string;
+  swipeDirection?: ToastSwipeDirection | undefined;
+  transitionStatus?: 'ending' | undefined;
+  type?: string | undefined;
   visible: boolean;
 }
 
@@ -300,7 +301,7 @@ export interface ToastViewportProps
   count?: number;
   onPauseChange?: ToastPauseChange;
   paused?: boolean;
-  placement?: ToastPlacement;
+  placement?: ToastPlacement | undefined;
 }
 
 export function ToastViewport({
@@ -378,23 +379,23 @@ export interface ToastRootProps<Data extends object = Record<string, unknown>>
     | 'transition'
   > {
   /** Pass null to disable the automatic title association. */
-  'aria-labelledby'?: string | null;
+  'aria-labelledby'?: string | null | undefined;
   /** Pass null to disable the automatic description association. */
-  'aria-describedby'?: string | null;
-  className?: StateClassName<ToastRootState>;
-  index?: number;
-  interactive?: boolean;
-  motionIndex?: number;
-  onExited?: () => void;
-  placement?: ToastPlacement;
-  stackOffsetY?: number;
-  stackOpacity?: number;
-  stackScale?: number;
-  staggerInterval?: number;
-  swipeDirection?: MaybeArray<ToastSwipeDirection>;
+  'aria-describedby'?: string | null | undefined;
+  className?: StateClassName<ToastRootState> | undefined;
+  index?: number | undefined;
+  interactive?: boolean | undefined;
+  motionIndex?: number | undefined;
+  onExited?: (() => void) | undefined;
+  placement?: ToastPlacement | undefined;
+  stackOffsetY?: number | undefined;
+  stackOpacity?: number | undefined;
+  stackScale?: number | undefined;
+  staggerInterval?: number | undefined;
+  swipeDirection?: MaybeArray<ToastSwipeDirection> | undefined;
   toast: ToastObject<Data>;
-  toastSpring?: ToastSpring;
-  visible?: boolean;
+  toastSpring?: ToastSpring | undefined;
+  visible?: boolean | undefined;
 }
 
 export function ToastRoot<Data extends object = Record<string, unknown>>(
@@ -855,26 +856,28 @@ export interface ToastContentSlots {
 
 export interface ToastListProps<Data extends object = Record<string, unknown>>
   extends ContentSlotsProps<ToastContentSlots> {
-  limit?: number;
-  paused?: boolean;
-  placement?: ToastPlacement;
-  root?: Omit<
-    ToastRootProps<Data>,
-    | 'children'
-    | 'index'
-    | 'interactive'
-    | 'motionIndex'
-    | 'placement'
-    | 'toast'
-    | 'visible'
-  >;
-  stackOffsetY?: number;
-  stackOpacity?: number;
-  stackScale?: number;
-  staggerInterval?: number;
-  swipeDirection?: MaybeArray<ToastSwipeDirection>;
-  timeout?: number;
-  toastSpring?: ToastSpring;
+  limit?: number | undefined;
+  paused?: boolean | undefined;
+  placement?: ToastPlacement | undefined;
+  root?:
+    | Omit<
+        ToastRootProps<Data>,
+        | 'children'
+        | 'index'
+        | 'interactive'
+        | 'motionIndex'
+        | 'placement'
+        | 'toast'
+        | 'visible'
+      >
+    | undefined;
+  stackOffsetY?: number | undefined;
+  stackOpacity?: number | undefined;
+  stackScale?: number | undefined;
+  staggerInterval?: number | undefined;
+  swipeDirection?: MaybeArray<ToastSwipeDirection> | undefined;
+  timeout?: number | undefined;
+  toastSpring?: ToastSpring | undefined;
 }
 
 const defaultConfig = {
@@ -1019,12 +1022,14 @@ export interface ToastProviderProps<
   Data extends object = Record<string, unknown>,
 > extends ToastListProps<Data> {
   children?: ReactNode;
-  portal?: Omit<ToastPortalProps, 'children'> | false;
-  toastManager?: ToastManager<Data>;
-  viewport?: Omit<
-    ToastViewportProps,
-    'children' | 'count' | 'onPauseChange' | 'paused' | 'placement'
-  >;
+  portal?: Omit<ToastPortalProps, 'children'> | false | undefined;
+  toastManager?: ToastManager<Data> | undefined;
+  viewport?:
+    | Omit<
+        ToastViewportProps,
+        'children' | 'count' | 'onPauseChange' | 'paused' | 'placement'
+      >
+    | undefined;
 }
 
 function ToastHost<Data extends object>({

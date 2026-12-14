@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
+
 import { Slider } from '../../../../../packages/design/src/components/slider';
 import {
   NumberControl,
@@ -153,7 +155,7 @@ export function SliderPlayground() {
           min={min}
           max={max}
           step={step}
-          formatValue={formatValue}
+          {...optional({ formatValue })}
           onValueChange={setValue}
         />
       </div>

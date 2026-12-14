@@ -233,7 +233,7 @@ export function useToastSwipe({
   enabled: boolean;
   preset: Feel;
   stackTarget: ReturnType<typeof getStackTarget>;
-  toastSpring?: ToastSpring;
+  toastSpring?: ToastSpring | undefined;
   elementRef: RefObject<HTMLDivElement | null>;
   onDismiss: () => void;
 }) {

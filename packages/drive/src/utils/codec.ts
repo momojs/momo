@@ -1,4 +1,5 @@
 import { cardinality } from '@momots/core';
+import { optional } from '@momots/core/cast/optional';
 import { isNonRawBodyInit } from '@momots/host/guard/is-non-raw-body-init';
 import { isURLSearchParams } from '@momots/host/guard/is-url-search-params';
 import mime from 'mime';
@@ -163,7 +164,7 @@ export const decodeHeader = (response: Response) => {
       res.type = 'json';
     }
 
-    res.charset = contentTypeCharset(parts);
+    Object.assign(res, optional({ charset: contentTypeCharset(parts) }));
     const extension = mime.getExtension(essence);
     if (isString(extension) && !isString(res.type)) {
       res.type = extension;

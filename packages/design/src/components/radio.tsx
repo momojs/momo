@@ -8,9 +8,10 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { OmitOf } from '@momots/core';
 import { realize } from '@momots/core';
 import type { HTMLMotionProps } from 'motion/react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 
 import { useControllableValue } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import type { ControlOption, ControlValue } from '../shared/index.js';
 import { cx } from '../tailwind/index.js';

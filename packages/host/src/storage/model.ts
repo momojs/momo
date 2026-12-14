@@ -1,5 +1,6 @@
 import type { Realizable } from '@momots/core';
 import { realize } from '@momots/core';
+import { optional } from '@momots/core/cast/optional';
 import { isDefined } from 'remeda';
 
 import { memory } from './memory';
@@ -32,13 +33,13 @@ export abstract class StoragefyModel<T> {
   };
 
   /** 当前物理记录的缓存；相同原文复用同一份已冻结记录。 */
-  private entry?: StorageEntry<T>;
+  private entry: StorageEntry<T> | undefined;
 
   /** 延迟解析并固定在实例生命周期内的底层 Storage。 */
   private cache?: Storage;
 
   /** 底层 Storage 或其 resolver。 */
-  private readonly target?: Realizable<Storage>;
+  private readonly target: Realizable<Storage> | undefined;
 
   /** 带命名空间的唯一物理键。 */
   readonly key: string;
@@ -103,7 +104,13 @@ export abstract class StoragefyModel<T> {
     expires: number | null | undefined,
     previous: StorageEntry<T> | null,
   ): StorageEntry<T> {
-    const record = make({ value, ttl: expires, prev: previous?.record });
+    const record = make({
+      value,
+      ...optional({
+        ttl: expires,
+        prev: previous?.record,
+      }),
+    });
     const raw = pack(record);
     const current = Object.freeze({ raw, record: unpack<T>(raw) });
 

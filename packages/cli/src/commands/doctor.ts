@@ -70,7 +70,9 @@ export async function doctorCommand(argv: string[] = []): Promise<number> {
     console.log(HELP);
     return 0;
   }
-  const report = await doctor({ config: values.config });
+  const report = await doctor(
+    values.config === undefined ? {} : { config: values.config },
+  );
   printReport(report, values.json ?? false);
   return report.ok ? 0 : 1;
 }

@@ -130,7 +130,7 @@ describe('Storagefy current behavior', () => {
 
   test('keeps partial clear failures observable and retryable', () => {
     class FailingStorage extends MemoryStorage {
-      failKey?: string;
+      failKey: string | undefined;
 
       override removeItem(key: string): void {
         if (key === this.failKey) throw new Error(`failed to remove ${key}`);
@@ -214,7 +214,7 @@ describe('Storagefy current behavior', () => {
 
   test('keeps the previous complete record when setItem fails', () => {
     class FailingStorage extends MemoryStorage {
-      failKey?: string;
+      failKey: string | undefined;
 
       override setItem(key: string, value: string): void {
         if (key === this.failKey) throw new Error(`failed to write ${key}`);
@@ -254,7 +254,7 @@ describe('Storagefy current behavior', () => {
 
   test('keeps the record visible when its single removeItem fails', () => {
     class FailingStorage extends MemoryStorage {
-      failKey?: string;
+      failKey: string | undefined;
 
       override removeItem(key: string): void {
         if (key === this.failKey) throw new Error(`failed to remove ${key}`);

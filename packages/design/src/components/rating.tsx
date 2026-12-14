@@ -16,12 +16,12 @@ import type { MotionValue } from 'motion/react';
 import {
   animate,
   MotionConfig,
-  motion,
   useMotionValue,
   useTransform,
 } from 'motion/react';
 
 import { useControllableValue } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import { cva } from '../tailwind/index.js';
 

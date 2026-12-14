@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
+
 import { useSiteTranslations } from '@/lib/site-translations';
 
 import { Badge } from '../../../../../packages/design/src/components/badge';
@@ -88,8 +90,10 @@ export function SectionPlayground() {
         variant={variant}
         size={size}
         title={title}
-        description={showDescription ? description : undefined}
-        slots={{ header: showHeader ? undefined : false }}
+        {...optional({
+          description: showDescription ? description : undefined,
+          slots: showHeader ? undefined : { header: false as const },
+        })}
         footer={
           showFooter ? (
             <Button

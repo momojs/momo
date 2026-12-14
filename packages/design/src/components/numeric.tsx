@@ -27,9 +27,10 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { VariantProps } from 'cva';
-import type { HTMLMotionProps } from 'motion/react';
-import { MotionConfig, motion } from 'motion/react';
+import type { MotionProps } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 
+import { motion } from '../motion/component.js';
 import { useFeel } from '../motion/index.js';
 import type { SlotBaseConfig } from '../shared/index.js';
 import { asClass, asData, render } from '../shared/index.js';
@@ -261,17 +262,21 @@ function NumericDecrement({
       )}
       render={
         renderProp ??
-        ((buttonProps, state) => (
-          <motion.button
-            {...(buttonProps as HTMLMotionProps<'button'>)}
-            transition={transition}
-            whileTap={
-              reduced || state.disabled || state.readOnly
-                ? undefined
-                : { scale: 0.9 }
-            }
-          />
-        ))
+        ((buttonProps, state) => {
+          const attributes: Omit<typeof buttonProps, keyof MotionProps> =
+            buttonProps;
+          return (
+            <motion.button
+              {...attributes}
+              transition={transition}
+              whileTap={
+                reduced || state.disabled || state.readOnly
+                  ? undefined
+                  : { scale: 0.9 }
+              }
+            />
+          );
+        })
       }
       {...props}
     >
@@ -314,17 +319,21 @@ function NumericIncrement({
       )}
       render={
         renderProp ??
-        ((buttonProps, state) => (
-          <motion.button
-            {...(buttonProps as HTMLMotionProps<'button'>)}
-            transition={transition}
-            whileTap={
-              reduced || state.disabled || state.readOnly
-                ? undefined
-                : { scale: 0.9 }
-            }
-          />
-        ))
+        ((buttonProps, state) => {
+          const attributes: Omit<typeof buttonProps, keyof MotionProps> =
+            buttonProps;
+          return (
+            <motion.button
+              {...attributes}
+              transition={transition}
+              whileTap={
+                reduced || state.disabled || state.readOnly
+                  ? undefined
+                  : { scale: 0.9 }
+              }
+            />
+          );
+        })
       }
       {...props}
     >

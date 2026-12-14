@@ -34,15 +34,14 @@ export function prune<
 ): TreeNode<T, C>[] {
   type CNode = TreeNode<T, C>;
 
-  const { names, parent } = params;
+  const { parent } = params;
 
   const { children: Children } = merge(defs, params.names) as Fields<T, C>;
 
   return clone(tree).filter((item) => {
     const children = item[Children] as CNode[];
     if (isNot(isEmptyish)(children)) {
-      const params = { names, parent: item };
-      const current = prune(children, predicate, params);
+      const current = prune(children, predicate, { ...params, parent: item });
       item[Children] = current as CNode[C];
       if (isNot(isEmptyish)(current)) return true;
     }

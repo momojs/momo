@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
 import { toFinite } from '@momots/core/toFinite';
+import type { ValueAnimationTransition } from 'motion/react';
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import type { AnimateNumberProps } from 'motion-plus/react';
 
@@ -17,10 +19,10 @@ type NumberProps = Pick<
 export interface TweenNumberProps
   extends NumberProps,
     React.ComponentProps<typeof motion.span> {
-  value?: number | string;
-  duration?: number;
+  value?: number | string | undefined;
+  duration?: number | undefined;
   /** Format each animated value. Takes precedence over `format` and `locales`. */
-  formatter?: (value: number) => string;
+  formatter?: ((value: number) => string) | undefined;
 }
 
 export function TweenNumber({
@@ -58,13 +60,15 @@ export function TweenNumber({
       } else {
         // An explicit duration/transition keeps the component's tween API. Do not
         // carry theme stiffness/damping into it: physics would ignore duration.
-        const options =
+        const options: ValueAnimationTransition<number> =
           duration === undefined && transition === undefined
             ? spatial
             : {
                 type: 'tween' as const,
-                duration: duration ?? spatial.duration,
-                ease: spatial.ease,
+                ...optional({
+                  duration: duration ?? spatial.duration,
+                  ease: spatial.ease,
+                }),
                 ...transition,
               };
         const controls = animate(count, num, options);

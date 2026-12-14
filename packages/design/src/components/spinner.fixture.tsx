@@ -27,7 +27,7 @@ window.matchMedia = (value) =>
   value === media ? query : originalMatchMedia(value);
 
 interface State {
-  result?: 'success' | 'error';
+  result?: 'success' | 'error' | undefined;
   morph: boolean;
   mounted: boolean;
   revision: number;

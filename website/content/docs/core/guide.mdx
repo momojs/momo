@@ -11,8 +11,8 @@ Common APIs are available from the root, and every public API has a correspondin
 subpaths are marked individually:
 
 ```ts
-import { eliminate } from '@momots/core';
-import { unflat } from '@momots/core/tree/unflat';
+import { eliminate } from "@momots/core";
+import { unflat } from "@momots/core/tree/unflat";
 ```
 
 For several tools combined in business code, see [examples](/docs/core/examples).
@@ -31,19 +31,19 @@ the function does not freeze the array.
 const asArray = <T>(value: MaybeArray<T>): readonly T[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `value` | `MaybeArray<T>` | Single value, mutable array, or readonly array |
+| Parameter | Type            | Description                                    |
+| --------- | --------------- | ---------------------------------------------- |
+| `value`   | `MaybeArray<T>` | Single value, mutable array, or readonly array |
 
-| Return | Description |
-| --- | --- |
+| Return         | Description               |
+| -------------- | ------------------------- |
 | `readonly T[]` | Normalized readonly array |
 
 ```ts
-import { asArray } from '@momots/core/as/array';
+import { asArray } from "@momots/core/as/array";
 
-asArray('momo');          // => ['momo']
-asArray(['momo', 'kit']); // => Original array reference
+asArray("momo"); // => ['momo']
+asArray(["momo", "kit"]); // => Original array reference
 ```
 
 ### compact
@@ -55,18 +55,18 @@ empty arrays, and empty plain objects. Preserve `0` and `NaN`; return a new arra
 function compact<T>(source: ReadonlyArray<T>): NonFalseish<T>[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `source` | `ReadonlyArray<T>` | Array to clean |
+| Parameter | Type               | Description    |
+| --------- | ------------------ | -------------- |
+| `source`  | `ReadonlyArray<T>` | Array to clean |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description                            |
+| ------------------ | -------------------------------------- |
 | `NonFalseish<T>[]` | New array without false or empty items |
 
 ```ts
-import { compact } from '@momots/core/compact';
+import { compact } from "@momots/core/compact";
 
-compact([0, 1, false, '', 'momo', null, undefined, [], {}, [1], { a: 1 }]);
+compact([0, 1, false, "", "momo", null, undefined, [], {}, [1], { a: 1 }]);
 // => [0, 1, 'momo', [1], { a: 1 }]
 ```
 
@@ -84,21 +84,21 @@ Unsupported values return `0`, including `Blob`, `ArrayBuffer`, and TypedArray.
 const cardinality = (data: unknown): number;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value whose length, member count, or key count is needed |
+| Parameter | Type      | Description                                              |
+| --------- | --------- | -------------------------------------------------------- |
+| `data`    | `unknown` | Value whose length, member count, or key count is needed |
 
-| Return | Description |
-| --- | --- |
+| Return   | Description                                    |
+| -------- | ---------------------------------------------- |
 | `number` | Collection size, or `0` for unsupported values |
 
 ```ts
-import { cardinality } from '@momots/core/cardinality';
+import { cardinality } from "@momots/core/cardinality";
 
-cardinality([1, 2, 3]);            // => 3
-cardinality('momo');               // => 4
-cardinality(new Set(['a', 'b']));  // => 2
-cardinality(null);                 // => 0
+cardinality([1, 2, 3]); // => 3
+cardinality("momo"); // => 4
+cardinality(new Set(["a", "b"])); // => 2
+cardinality(null); // => 0
 ```
 
 ## Property-name casing
@@ -124,18 +124,18 @@ const toCamelCasedProperties = <T extends object>(
 ): CasedPropertiesResult<T, CamelCasedProperties<T>>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                              | Description                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, CamelCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toCamelCasedProperties } from '@momots/core/casing/toCamelCasedProperties';
+import { toCamelCasedProperties } from "@momots/core/casing/toCamelCasedProperties";
 
-toCamelCasedProperties({ user_name: 'John', user_age: 30 });
+toCamelCasedProperties({ user_name: "John", user_age: 30 });
 // => { userName: 'John', userAge: 30 }
 ```
 
@@ -153,10 +153,10 @@ const toCamelCasedPropertiesDeep = <T>(
 ```
 
 ```ts
-import { toCamelCasedPropertiesDeep } from '@momots/core/casing/toCamelCasedPropertiesDeep';
+import { toCamelCasedPropertiesDeep } from "@momots/core/casing/toCamelCasedPropertiesDeep";
 
 toCamelCasedPropertiesDeep({
-  user_profile: { first_name: 'John' },
+  user_profile: { first_name: "John" },
   friend_list: [{ user_id: 1 }],
 });
 // => {
@@ -175,18 +175,18 @@ const toPascalCasedProperties = <T extends object>(
 ): CasedPropertiesResult<T, PascalCasedProperties<T>>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                               | Description                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, PascalCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toPascalCasedProperties } from '@momots/core/casing/toPascalCasedProperties';
+import { toPascalCasedProperties } from "@momots/core/casing/toPascalCasedProperties";
 
-toPascalCasedProperties({ user_name: 'John' });
+toPascalCasedProperties({ user_name: "John" });
 // => { UserName: 'John' }
 ```
 
@@ -203,18 +203,18 @@ const toSnakeCasedProperties = <T extends object>(
 >;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                                                        | Description                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, SnakeCasedProperties<T, { splitOnNumbers: true }>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toSnakeCasedProperties } from '@momots/core/casing/toSnakeCasedProperties';
+import { toSnakeCasedProperties } from "@momots/core/casing/toSnakeCasedProperties";
 
-toSnakeCasedProperties({ userName: 'John' });
+toSnakeCasedProperties({ userName: "John" });
 // => { user_name: 'John' }
 ```
 
@@ -231,18 +231,18 @@ const toKebabCasedProperties = <T extends object>(
 >;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                                                        | Description                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, KebabCasedProperties<T, { splitOnNumbers: true }>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toKebabCasedProperties } from '@momots/core/casing/toKebabCasedProperties';
+import { toKebabCasedProperties } from "@momots/core/casing/toKebabCasedProperties";
 
-toKebabCasedProperties({ USER_NAME: 'John' });
+toKebabCasedProperties({ USER_NAME: "John" });
 // => { 'user-name': 'John' }
 ```
 
@@ -256,18 +256,18 @@ const toUpperCasedProperties = <T extends object>(
 ): CasedPropertiesResult<T, UpperCasedProperties<T>>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                              | Description                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, UpperCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toUpperCasedProperties } from '@momots/core/casing/toUpperCasedProperties';
+import { toUpperCasedProperties } from "@momots/core/casing/toUpperCasedProperties";
 
-toUpperCasedProperties({ userName: 'John' });
+toUpperCasedProperties({ userName: "John" });
 // => { USERNAME: 'John' }
 ```
 
@@ -281,18 +281,18 @@ const toLowerCasedProperties = <T extends object>(
 ): CasedPropertiesResult<T, LowerCasedProperties<T>>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T extends object` | Object whose keys should be converted |
+| Parameter | Type               | Description                           |
+| --------- | ------------------ | ------------------------------------- |
+| `data`    | `T extends object` | Object whose keys should be converted |
 
-| Return | Description |
-| --- | --- |
+| Return                                              | Description                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
 | `CasedPropertiesResult<T, LowerCasedProperties<T>>` | New object for plain inputs; original value for non-plain inputs |
 
 ```ts
-import { toLowerCasedProperties } from '@momots/core/casing/toLowerCasedProperties';
+import { toLowerCasedProperties } from "@momots/core/casing/toLowerCasedProperties";
 
-toLowerCasedProperties({ AppID: 'wx7f3f0032b6e6f0cc' });
+toLowerCasedProperties({ AppID: "wx7f3f0032b6e6f0cc" });
 // => { appid: 'wx7f3f0032b6e6f0cc' }
 ```
 
@@ -310,22 +310,22 @@ const toPascalCase = <
 ): PascalCase<T, Options>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `str` | `T extends string` | String to convert |
+| Parameter | Type                | Description                                                           |
+| --------- | ------------------- | --------------------------------------------------------------------- |
+| `str`     | `T extends string`  | String to convert                                                     |
 | `options` | `PascalCaseOptions` | Preserve consecutive uppercase characters (optional, default `false`) |
 
-| Return | Description |
-| --- | --- |
+| Return                   | Description                                                |
+| ------------------------ | ---------------------------------------------------------- |
 | `PascalCase<T, Options>` | PascalCase string with inference matching TypeFest options |
 
 ```ts
-import { toPascalCase } from '@momots/core/casing/toPascalCase';
+import { toPascalCase } from "@momots/core/casing/toPascalCase";
 
-toPascalCase('hello world'); // => 'HelloWorld'
-toPascalCase('momo-kit');    // => 'MomoKit'
-toPascalCase('fooBAR');      // => 'FooBar'
-toPascalCase('fooBAR', { preserveConsecutiveUppercase: true }); // => 'FooBAR'
+toPascalCase("hello world"); // => 'HelloWorld'
+toPascalCase("momo-kit"); // => 'MomoKit'
+toPascalCase("fooBAR"); // => 'FooBar'
+toPascalCase("fooBAR", { preserveConsecutiveUppercase: true }); // => 'FooBAR'
 ```
 
 ## Value substitution
@@ -352,22 +352,22 @@ The return type excludes a sentinel from `T` only when `P` identifies one primit
 Broad types, unions, object types, and `0`—whose type cannot distinguish `0` from `-0`—retain
 the original input branch. When `T` and `P` cannot overlap, the return type remains `T`.
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `source` | `T` | Input to check |
-| `sentinel` | `P` | Sentinel to replace, default `false` |
-| `otherwise` | `D` | Replacement on a match, default `undefined` |
+| Parameter   | Type | Description                                 |
+| ----------- | ---- | ------------------------------------------- |
+| `source`    | `T`  | Input to check                              |
+| `sentinel`  | `P`  | Sentinel to replace, default `false`        |
+| `otherwise` | `D`  | Replacement on a match, default `undefined` |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
 | `Eliminated<T, P, D>` | `otherwise` on a match, otherwise `source`; exclusion narrowing applies only to one primitive literal |
 
 ```ts
-import { eliminate } from '@momots/core/eliminate';
+import { eliminate } from "@momots/core/eliminate";
 
-eliminate(false, false);                   // => undefined
-eliminate(false, false, 'fallback');       // => 'fallback'
-eliminate(Number.NaN, Number.NaN, 'nan');  // => 'nan'
+eliminate(false, false); // => undefined
+eliminate(false, false, "fallback"); // => 'fallback'
+eliminate(Number.NaN, Number.NaN, "nan"); // => 'nan'
 
 const value = 1 as 1 | 2;
 eliminate(value, 1); // => 2 | undefined
@@ -387,9 +387,9 @@ function createTrackPayload(
   return eliminate(canTrack && { flowID, pageSize });
 }
 
-createTrackPayload(true, true, 'flow-1', 20);
+createTrackPayload(true, true, "flow-1", 20);
 // => { flowID: 'flow-1', pageSize: 20 }
-createTrackPayload(true, true, '', 20); // => undefined
+createTrackPayload(true, true, "", 20); // => undefined
 ```
 
 `&&` returns its first falsy operand, which is not necessarily `false`. Default `eliminate` replaces only `false`,
@@ -401,9 +401,9 @@ Subpath: `error`、`error/toErrorMessage`、`error/toErrorSummary`
 
 Errors may come from `Error`, API responses, or validation results. These functions normalize different error shapes into text:
 
-| Need | Function |
-| --- | --- |
-| One error message, such as a UI notification | `toErrorMessage` |
+| Need                                             | Function         |
+| ------------------------------------------------ | ---------------- |
+| One error message, such as a UI notification     | `toErrorMessage` |
 | Diagnostic text with error name, code, and cause | `toErrorSummary` |
 
 Both may return `undefined`; use `??` for fallback text. Neither redacts nor truncates results,
@@ -424,25 +424,25 @@ String input is itself the message. Error objects are searched in this order, st
 function toErrorMessage(error: unknown): string | undefined;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `error` | `unknown` | Error object, rejection reason, or message string |
+| Parameter | Type      | Description                                       |
+| --------- | --------- | ------------------------------------------------- |
+| `error`   | `unknown` | Error object, rejection reason, or message string |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                         |
+| --------------------- | ----------------------------------- |
 | `string \| undefined` | First valid message, or `undefined` |
 
 ```ts
-import { toErrorMessage } from '@momots/core/error/toErrorMessage';
+import { toErrorMessage } from "@momots/core/error/toErrorMessage";
 
-toErrorMessage(new TypeError('Request failed')); // => 'Request failed'
-toErrorMessage('  Request failed  ');           // => '  Request failed  '
-toErrorMessage({ errMsg: 'Request timed out' }); // => 'Request timed out'
+toErrorMessage(new TypeError("Request failed")); // => 'Request failed'
+toErrorMessage("  Request failed  "); // => '  Request failed  '
+toErrorMessage({ errMsg: "Request timed out" }); // => 'Request timed out'
 toErrorMessage({
-  message: 'Validation failed',
-  issues: [{ message: 'Enter your name' }],
+  message: "Validation failed",
+  issues: [{ message: "Enter your name" }],
 }); // => 'Enter your name'
-toErrorMessage({ cause: new Error('Connection lost') }); // => 'Connection lost'
+toErrorMessage({ cause: new Error("Connection lost") }); // => 'Connection lost'
 toErrorMessage(undefined); // => undefined
 ```
 
@@ -454,25 +454,27 @@ Format an unknown error as a multiline diagnostic summary preserving names, code
 function toErrorSummary(error: unknown): string | undefined;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `error` | `unknown` | Error object, rejection reason, or message string |
+| Parameter | Type      | Description                                       |
+| --------- | --------- | ------------------------------------------------- |
+| `error`   | `unknown` | Error object, rejection reason, or message string |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                                                                    |
+| --------------------- | ------------------------------------------------------------------------------ |
 | `string \| undefined` | Summary of available error context, or `undefined` when nothing is describable |
 
 ```ts
-import { toErrorSummary } from '@momots/core/error/toErrorSummary';
+import { toErrorSummary } from "@momots/core/error/toErrorSummary";
 
-toErrorSummary(new TypeError('Request failed')); // => 'TypeError: Request failed'
-toErrorSummary({ code: 401, message: 'Unauthorized' }); // => '[401]: Unauthorized'
+toErrorSummary(new TypeError("Request failed")); // => 'TypeError: Request failed'
+toErrorSummary({ code: 401, message: "Unauthorized" }); // => '[401]: Unauthorized'
 toErrorSummary({
-  issues: [{ path: ['user', 'name'], message: 'Enter your name' }],
+  issues: [{ path: ["user", "name"], message: "Enter your name" }],
 }); // => 'issues:\n  [0] user.name: Enter your name'
-toErrorSummary(new Error('Submission failed', {
-  cause: new Error('Connection lost'),
-})); // => 'Error: Submission failed\ncause: Error: Connection lost'
+toErrorSummary(
+  new Error("Submission failed", {
+    cause: new Error("Connection lost"),
+  }),
+); // => 'Error: Submission failed\ncause: Error: Connection lost'
 toErrorSummary(undefined); // => undefined
 ```
 
@@ -504,20 +506,20 @@ const realize = <T, Args extends unknown[]>(
 ): T;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `realizable` | `Realizable<T, Args>` | A value or a function returning one |
-| `...args` | `Args` | Arguments when `realizable` is a function |
+| Parameter    | Type                  | Description                               |
+| ------------ | --------------------- | ----------------------------------------- |
+| `realizable` | `Realizable<T, Args>` | A value or a function returning one       |
+| `...args`    | `Args`                | Arguments when `realizable` is a function |
 
-| Return | Description |
-| --- | --- |
-| `T` | Input value or result of invoking the input function |
+| Return | Description                                          |
+| ------ | ---------------------------------------------------- |
+| `T`    | Input value or result of invoking the input function |
 
 ```ts
-import { realize } from '@momots/core/realize';
+import { realize } from "@momots/core/realize";
 
-realize('momo');                            // => 'momo'
-realize((a, b) => `${a}-${b}`, 'a', 'b');   // => 'a-b'
+realize("momo"); // => 'momo'
+realize((a, b) => `${a}-${b}`, "a", "b"); // => 'a-b'
 ```
 
 ## String deserialization
@@ -532,7 +534,7 @@ through unchanged. `true`, `false`, and `null` must use JSON's lowercase spellin
 `null` by default; with `{ strict: true }`, parse failures throw a `SyntaxError`.
 
 ```ts
-import type { JsonValue } from 'type-fest';
+import type { JsonValue } from "type-fest";
 
 type DestringifiedValue = JsonValue;
 type Destringified<T> = T extends string ? DestringifiedValue : T;
@@ -546,10 +548,7 @@ function destringify(
   options?: DestringifyOptions,
 ): DestringifiedValue;
 
-function destringify<T>(
-  value: string,
-  options?: DestringifyOptions,
-): T;
+function destringify<T>(value: string, options?: DestringifyOptions): T;
 
 function destringify<const T>(
   value: T,
@@ -563,14 +562,14 @@ TypeScript return type and does not validate that the runtime result conforms to
 input in non-strict mode still returns `null`, even when the asserted type excludes it.
 
 ```ts
-import { destringify } from '@momots/core/destringify';
+import { destringify } from "@momots/core/destringify";
 
-type Settings = { theme: 'light' | 'dark' };
+type Settings = { theme: "light" | "dark" };
 
 const settings = destringify<Settings>('{"theme":"dark"}');
 // Static type: Settings; the runtime structure is not validated
 
-const invalid = destringify<Settings>('not json');
+const invalid = destringify<Settings>("not json");
 // Static type: Settings; runtime value: null
 ```
 
@@ -588,7 +587,7 @@ Subpath: `guard/*`
 Check for an own property without traversing the prototype chain. Optionally provide a type guard to validate and narrow its value.
 
 ```ts
-import type { IsLiteral, IsUnion } from 'type-fest';
+import type { IsLiteral, IsUnion } from "type-fest";
 
 type SingleKey<K extends PropertyKey> =
   IsLiteral<K> extends true ? (IsUnion<K> extends false ? K : never) : never;
@@ -602,10 +601,7 @@ function hasOwn<
   k: K & SingleKey<K>,
   guard: (data: unknown) => data is D,
 ): o is T & Record<K, D>;
-function hasOwn<
-  T extends object = object,
-  K extends PropertyKey = PropertyKey,
->(
+function hasOwn<T extends object = object, K extends PropertyKey = PropertyKey>(
   o: T,
   k: K & SingleKey<K>,
   guard?: (data: unknown) => data is unknown,
@@ -622,16 +618,16 @@ Without `guard`, only existence is checked and no value is read; own properties 
 One literal key narrows the corresponding property. Union keys, `string`, `number`, `symbol`, and infinite-domain template literal keys return only `boolean` without narrowing, since one check cannot establish multiple keys or a whole index range. `SingleKey` is an internal signature helper and is not separately exported.
 
 ```ts
-import { hasOwn } from '@momots/core/guard/hasOwn';
-import { isString } from 'remeda';
+import { hasOwn } from "@momots/core/guard/hasOwn";
+import { isString } from "remeda";
 
-const data: object = { name: 'momo' };
+const data: object = { name: "momo" };
 
-if (hasOwn(data, 'name')) {
+if (hasOwn(data, "name")) {
   data.name; // unknown
 }
 
-if (hasOwn(data, 'name', isString)) {
+if (hasOwn(data, "name", isString)) {
   data.name.toUpperCase(); // string
 }
 ```
@@ -646,12 +642,12 @@ nonnumeric values. Import from the root or `@momots/core/guard/isFinite`.
 function isFinite(data: unknown): data is FiniteNumber;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
+| Parameter | Type      | Description    |
+| --------- | --------- | -------------- |
+| `data`    | `unknown` | Value to check |
 
-| Return | Description |
-| --- | --- |
+| Return                 | Description                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------ |
 | `data is FiniteNumber` | `true` for finite numeric primitives, narrowing to `FiniteNumber`; otherwise `false` |
 
 `FiniteNumber` intersects `number` with a private `unique symbol` brand; import its type from this subpath or
@@ -659,8 +655,8 @@ the root. A `false` result does not exclude all numbers, since the value may sti
 or infinity. Use `toFinite` to parse decimal strings.
 
 ```ts
-import { isFinite } from '@momots/core/guard/isFinite';
-import type { FiniteNumber } from '@momots/core/guard/isFinite';
+import { isFinite } from "@momots/core/guard/isFinite";
+import type { FiniteNumber } from "@momots/core/guard/isFinite";
 
 isFinite(1.5); // => true
 isFinite(-0); // => true
@@ -669,11 +665,11 @@ isFinite(Number.MAX_SAFE_INTEGER + 1); // => true
 isFinite(NaN); // => false
 isFinite(Infinity); // => false
 isFinite(-Infinity); // => false
-isFinite('1.5'); // => false
+isFinite("1.5"); // => false
 isFinite(null); // => false
 isFinite(new Number(1)); // => false
 
-const values: unknown[] = [1.5, '2', NaN, Infinity, 0];
+const values: unknown[] = [1.5, "2", NaN, Infinity, 0];
 const numbers: FiniteNumber[] = values.filter(isFinite); // => [1.5, 0]
 ```
 
@@ -694,16 +690,16 @@ function isSafeFinite(
 ): boolean;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
-| `options.min` | `number` | Inclusive lower bound; defaults to `Number.MIN_SAFE_INTEGER` |
-| `options.max` | `number` | Inclusive upper bound; defaults to `Number.MAX_SAFE_INTEGER` |
+| Parameter     | Type      | Description                                                  |
+| ------------- | --------- | ------------------------------------------------------------ |
+| `data`        | `unknown` | Value to check                                               |
+| `options.min` | `number`  | Inclusive lower bound; defaults to `Number.MIN_SAFE_INTEGER` |
+| `options.max` | `number`  | Inclusive upper bound; defaults to `Number.MAX_SAFE_INTEGER` |
 
-| Return | Description |
-| --- | --- |
-| `data is SafeFinite` | Without `options`, or with literal `undefined`, narrow a successful check to `SafeFinite` |
-| `boolean` | With a bounds object, or an object/`undefined` union, check the interval without narrowing |
+| Return               | Description                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `data is SafeFinite` | Without `options`, or with literal `undefined`, narrow a successful check to `SafeFinite`  |
+| `boolean`            | With a bounds object, or an object/`undefined` union, check the interval without narrowing |
 
 `SafeFinite` is a `Tagged<FiniteNumber, 'SafeFinite'>` refinement exported from
 this subpath and the root. It does not wrap or alter the runtime number. It includes
@@ -715,19 +711,19 @@ Bounds may be fractional or infinite. A `NaN` or nonnumeric bound, or `min > max
 returns `false`. Infinite bounds still do not admit values outside the safe range.
 
 ```ts
-import { isSafeFinite } from '@momots/core/guard/isSafeFinite';
-import type { SafeFinite } from '@momots/core/guard/isSafeFinite';
+import { isSafeFinite } from "@momots/core/guard/isSafeFinite";
+import type { SafeFinite } from "@momots/core/guard/isSafeFinite";
 
 isSafeFinite(0.08); // => true
 isSafeFinite(0.08, { min: 0, max: 1 }); // => true
 isSafeFinite(-0); // => true
 isSafeFinite(Number.MAX_SAFE_INTEGER + 1); // => false
 isSafeFinite(Infinity); // => false
-isSafeFinite('0.08'); // => false
+isSafeFinite("0.08"); // => false
 isSafeFinite(0, { min: 1, max: -1 }); // => false
 isSafeFinite(0, { min: NaN }); // => false
 
-const values: unknown[] = [0.08, '1', NaN, -2, Infinity];
+const values: unknown[] = [0.08, "1", NaN, -2, Infinity];
 const numbers: SafeFinite[] = values.filter(isSafeFinite); // => [0.08, -2]
 ```
 
@@ -740,12 +736,12 @@ without coercing or changing the original string. Import from the root or `@momo
 function isNonEmptyString(data: unknown): data is NonEmptyString;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
+| Parameter | Type      | Description    |
+| --------- | --------- | -------------- |
+| `data`    | `unknown` | Value to check |
 
-| Return | Description |
-| --- | --- |
+| Return                   | Description                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `data is NonEmptyString` | `true` for string primitives with `trim().length > 0`, narrowing successful checks to `NonEmptyString`; otherwise `false` |
 
 `NonEmptyString` is a static `Tagged<string, 'NonEmptyString'>` refinement exported from this subpath and the root.
@@ -754,19 +750,19 @@ does not exclude ordinary strings: the value may still be empty or whitespace-on
 Whitespace follows ECMAScript `trim()`; nonbreaking and ideographic spaces are removed, but zero-width space `\u200B` is not.
 
 ```ts
-import { isNonEmptyString } from '@momots/core/guard/isNonEmptyString';
-import type { NonEmptyString } from '@momots/core/guard/isNonEmptyString';
+import { isNonEmptyString } from "@momots/core/guard/isNonEmptyString";
+import type { NonEmptyString } from "@momots/core/guard/isNonEmptyString";
 
-isNonEmptyString('momo'); // => true
-isNonEmptyString(''); // => false
-isNonEmptyString(' '); // => false
-isNonEmptyString('\n'); // => false
-isNonEmptyString(' momo '); // => true; the original retains surrounding spaces
-isNonEmptyString(new String('momo')); // => false
+isNonEmptyString("momo"); // => true
+isNonEmptyString(""); // => false
+isNonEmptyString(" "); // => false
+isNonEmptyString("\n"); // => false
+isNonEmptyString(" momo "); // => true; the original retains surrounding spaces
+isNonEmptyString(new String("momo")); // => false
 isNonEmptyString(123); // => false
 isNonEmptyString(null); // => false
 
-const values: unknown[] = ['momo', '', ' ', 123];
+const values: unknown[] = ["momo", "", " ", 123];
 const names: NonEmptyString[] = values.filter(isNonEmptyString); // => ['momo']
 ```
 
@@ -779,19 +775,19 @@ Excludes `bigint` and performs no property-key coercion.
 function isPropertyKey(data: unknown): data is PropertyKey;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
+| Parameter | Type      | Description    |
+| --------- | --------- | -------------- |
+| `data`    | `unknown` | Value to check |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                         |
+| --------------------- | ----------------------------------- |
 | `data is PropertyKey` | `true` for one of those three types |
 
 ```ts
-import { isPropertyKey } from '@momots/core/guard/isPropertyKey';
+import { isPropertyKey } from "@momots/core/guard/isPropertyKey";
 
-isPropertyKey('name');   // => true
-isPropertyKey(42n);      // => false
+isPropertyKey("name"); // => true
+isPropertyKey(42n); // => false
 ```
 
 ### isSafeInteger
@@ -809,16 +805,16 @@ function isSafeInteger(
 ): boolean;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
-| `options.min` | `number` | Inclusive lower bound, default `Number.MIN_SAFE_INTEGER` |
-| `options.max` | `number` | Inclusive upper bound, default `Number.MAX_SAFE_INTEGER` |
+| Parameter     | Type      | Description                                              |
+| ------------- | --------- | -------------------------------------------------------- |
+| `data`        | `unknown` | Value to check                                           |
+| `options.min` | `number`  | Inclusive lower bound, default `Number.MIN_SAFE_INTEGER` |
+| `options.max` | `number`  | Inclusive upper bound, default `Number.MAX_SAFE_INTEGER` |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------- |
 | `data is SafeInteger` | Omitting `options` or passing literal `undefined` narrows a successful check to `SafeInteger` |
-| `boolean` | A bounds object, or a bounds-object/`undefined` union, checks the interval without narrowing |
+| `boolean`             | A bounds object, or a bounds-object/`undefined` union, checks the interval without narrowing  |
 
 `SafeInteger` is a static `Tagged<number, 'SafeInteger'>` refinement exported from this subpath and the root.
 It does not wrap or alter the runtime number. A failed unbounded guard does not exclude ordinary numbers, which may be
@@ -828,14 +824,14 @@ Bounds may be fractional or infinite, but cannot widen the safe-integer range. I
 return `false`.
 
 ```ts
-import { isSafeInteger } from '@momots/core/guard/isSafeInteger';
-import type { SafeInteger } from '@momots/core/guard/isSafeInteger';
+import { isSafeInteger } from "@momots/core/guard/isSafeInteger";
+import type { SafeInteger } from "@momots/core/guard/isSafeInteger";
 
 isSafeInteger(2, { min: 1, max: 2 }); // => true
 isSafeInteger(-0); // => true
 isSafeInteger(2, { min: 1.5, max: 2.5 }); // => true
 isSafeInteger(Number.MAX_SAFE_INTEGER + 1, { max: Infinity }); // => false
-isSafeInteger('2'); // => false
+isSafeInteger("2"); // => false
 isSafeInteger(2n); // => false
 isSafeInteger(new Number(2)); // => false
 isSafeInteger(2.5); // => false
@@ -860,19 +856,19 @@ Check for an array of strings. Empty arrays are valid.
 function isStringArray(data: unknown): data is string[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
+| Parameter | Type      | Description    |
+| --------- | --------- | -------------- |
+| `data`    | `unknown` | Value to check |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description                                    |
+| ------------------ | ---------------------------------------------- |
 | `data is string[]` | `true` for arrays whose every item is a string |
 
 ```ts
-import { isStringArray } from '@momots/core/guard/isStringArray';
+import { isStringArray } from "@momots/core/guard/isStringArray";
 
-isStringArray(['momo', 'kit']); // => true
-isStringArray(['momo', 1]);     // => false
+isStringArray(["momo", "kit"]); // => true
+isStringArray(["momo", 1]); // => false
 ```
 
 ### isUndefined
@@ -883,19 +879,19 @@ Check for `undefined`, using Remeda's `isNot(isDefined)`.
 const isUndefined: (data: unknown) => data is undefined;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `unknown` | Value to check |
+| Parameter | Type      | Description    |
+| --------- | --------- | -------------- |
+| `data`    | `unknown` | Value to check |
 
-| Return | Description |
-| --- | --- |
+| Return              | Description                          |
+| ------------------- | ------------------------------------ |
 | `data is undefined` | `true` when the value is `undefined` |
 
 ```ts
-import { isUndefined } from '@momots/core/guard/isUndefined';
+import { isUndefined } from "@momots/core/guard/isUndefined";
 
 isUndefined(undefined); // => true
-isUndefined(null);      // => false
+isUndefined(null); // => false
 ```
 
 ## Singleton caching
@@ -928,22 +924,22 @@ const singleton = <T>(
 ): T;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `key` | `PropertyKey` | Globally unique key; prefer `Symbol.for("@scope/name")` |
-| `factory` | `() => T` | Runs when the key is absent or caching is bypassed; stores the result in scope unless bypassed |
-| `options.pass` | `boolean \| (() => boolean)` | Truthy bypasses caching and invokes `factory` directly |
-| `options.scope` | `Record<PropertyKey, unknown>` | Cache scope, default `globalThis` |
+| Parameter       | Type                           | Description                                                                                    |
+| --------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `key`           | `PropertyKey`                  | Globally unique key; prefer `Symbol.for("@scope/name")`                                        |
+| `factory`       | `() => T`                      | Runs when the key is absent or caching is bypassed; stores the result in scope unless bypassed |
+| `options.pass`  | `boolean \| (() => boolean)`   | Truthy bypasses caching and invokes `factory` directly                                         |
+| `options.scope` | `Record<PropertyKey, unknown>` | Cache scope, default `globalThis`                                                              |
 
-| Return | Description |
-| --- | --- |
-| `T` | Cached or newly created instance |
+| Return | Description                      |
+| ------ | -------------------------------- |
+| `T`    | Cached or newly created instance |
 
 ```ts
-import { singleton } from '@momots/core/singleton';
+import { singleton } from "@momots/core/singleton";
 
 const scope: Record<PropertyKey, unknown> = {};
-const key = Symbol('momo');
+const key = Symbol("momo");
 
 singleton(key, () => ({ count: 1 }), { scope }); // => { count: 1 }
 singleton(key, () => ({ count: 2 }), { scope }); // => Still { count: 1 }
@@ -970,28 +966,28 @@ class Singleflight<TRes, TArgs extends unknown[] = []> {
 }
 ```
 
-| Member | Description |
-| --- | --- |
-| `constructor(fn)` | Set the asynchronous function used to start tasks |
-| `call(...args)` | Return the ongoing Promise, or start a task with these arguments when none is active |
-| `forget()` | Clear the current Promise reference so the next call starts anew; does not cancel the existing task |
+| Member            | Description                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `constructor(fn)` | Set the asynchronous function used to start tasks                                                   |
+| `call(...args)`   | Return the ongoing Promise, or start a task with these arguments when none is active                |
+| `forget()`        | Clear the current Promise reference so the next call starts anew; does not cancel the existing task |
 
 ```ts
-import { Singleflight } from '@momots/core/singleflight';
+import { Singleflight } from "@momots/core/singleflight";
 
 const profileFlight = new Singleflight(async (id: string) => {
   const response = await fetch(`/api/profiles/${id}`);
   return response.json();
 });
 
-const first = profileFlight.call('momo');
-const second = profileFlight.call('ignored-while-pending');
+const first = profileFlight.call("momo");
+const second = profileFlight.call("ignored-while-pending");
 
 first === second; // => true
 await first;
 
 // After the previous task finishes, start a new task with 'kit'
-await profileFlight.call('kit');
+await profileFlight.call("kit");
 ```
 
 `Singleflight` neither caches completed results nor cancels requests. After `forget()`, callers already waiting for the old Promise
@@ -1014,22 +1010,22 @@ function timeout<T>(
 ): Promise<T>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `promise` | `Promise<T>` | Source Promise to await |
-| `milliseconds` | `number` | Nonnegative finite milliseconds, including `0`, fractions, and values above `2 ** 31 - 1` |
-| `timer` | `Timer` | Explicitly supplied one-shot timing capability; import its type from `@momots/core/types` or the root |
+| Parameter      | Type         | Description                                                                                           |
+| -------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| `promise`      | `Promise<T>` | Source Promise to await                                                                               |
+| `milliseconds` | `number`     | Nonnegative finite milliseconds, including `0`, fractions, and values above `2 ** 31 - 1`             |
+| `timer`        | `Timer`      | Explicitly supplied one-shot timing capability; import its type from `@momots/core/types` or the root |
 
-| Return | Description |
-| --- | --- |
+| Return       | Description                                                                |
+| ------------ | -------------------------------------------------------------------------- |
 | `Promise<T>` | Source result when it settles first; `TimeoutError` when the deadline wins |
 
 Callers adapt `Timer` to their runtime; `timeout` uses no global timer or host types.
 The adapter owns precision, supported durations, and host timer limits. This example uses `setTimeout`:
 
 ```ts
-import { timeout, TimeoutError } from '@momots/core/timeout';
-import type { Timer } from '@momots/core/types';
+import { timeout, TimeoutError } from "@momots/core/timeout";
+import type { Timer } from "@momots/core/types";
 
 const timer: Timer = {
   schedule(callback, milliseconds) {
@@ -1038,7 +1034,7 @@ const timer: Timer = {
   },
 };
 
-const profile = fetch('/api/profile').then(response => response.json());
+const profile = fetch("/api/profile").then((response) => response.json());
 
 try {
   const result = await timeout(profile, 1000, timer);
@@ -1096,37 +1092,37 @@ class DeliveryQueue<T> {
 }
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `options.capacity` | `number` | Capacity, default `Infinity`; explicit values must be `Infinity` or positive safe integers; others fail without coercion |
-| `options.request` | `DeliveryRequest<T>` | Sender bound on construction, or later through `configure()` |
-| `options.partition` | `DeliveryPartition<T>` | Number of leading entries to send per batch; defaults to all candidates |
+| Parameter           | Type                   | Description                                                                                                              |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `options.capacity`  | `number`               | Capacity, default `Infinity`; explicit values must be `Infinity` or positive safe integers; others fail without coercion |
+| `options.request`   | `DeliveryRequest<T>`   | Sender bound on construction, or later through `configure()`                                                             |
+| `options.partition` | `DeliveryPartition<T>` | Number of leading entries to send per batch; defaults to all candidates                                                  |
 
 #### Methods
 
-| Method | Return | Description |
-| --- | --- | --- |
-| `constructor(options?)` | `DeliveryQueue<T>` | Create an in-memory queue with capacity, sender, and partition rules |
-| `enqueue(item)` | `boolean` | Append and return `true` if capacity remains; otherwise reject admission with `false` |
-| `configure(request)` | `void` | Assign or replace the sender directly, without runtime function validation or duplicate-binding checks |
-| `flush()` | `Promise<void>` | Wait for all entries present at this call to be acknowledged; reject on send failure; an empty queue completes immediately |
+| Method                  | Return             | Description                                                                                                                |
+| ----------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `constructor(options?)` | `DeliveryQueue<T>` | Create an in-memory queue with capacity, sender, and partition rules                                                       |
+| `enqueue(item)`         | `boolean`          | Append and return `true` if capacity remains; otherwise reject admission with `false`                                      |
+| `configure(request)`    | `void`             | Assign or replace the sender directly, without runtime function validation or duplicate-binding checks                     |
+| `flush()`               | `Promise<void>`    | Wait for all entries present at this call to be acknowledged; reject on send failure; an empty queue completes immediately |
 
 Callers must supply a valid `request` and avoid replacing it during sending.
 
 #### Properties
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `size` | `number` | Unacknowledged entries, including in-flight batches |
-| `full` | `boolean` | Whether `size` has reached capacity; in-flight entries still count |
-| `configured` | `boolean` | Whether a sender is bound |
-| `reporting` | `boolean` | Whether any `flush()` acknowledgment target remains, including queued microtasks, partitioning, and sending |
+| Property     | Type      | Description                                                                                                 |
+| ------------ | --------- | ----------------------------------------------------------------------------------------------------------- |
+| `size`       | `number`  | Unacknowledged entries, including in-flight batches                                                         |
+| `full`       | `boolean` | Whether `size` has reached capacity; in-flight entries still count                                          |
+| `configured` | `boolean` | Whether a sender is bound                                                                                   |
+| `reporting`  | `boolean` | Whether any `flush()` acknowledgment target remains, including queued microtasks, partitioning, and sending |
 
 All are readonly getters. The queue retains original item references; `partition` and `request` receive independent,
 frozen readonly array snapshots, but elements retain their original references and are neither deep-cloned nor frozen.
 
 ```ts
-import { DeliveryQueue } from '@momots/core/delivery-queue';
+import { DeliveryQueue } from "@momots/core/delivery-queue";
 
 interface EventRecord {
   name: string;
@@ -1135,16 +1131,16 @@ interface EventRecord {
 
 const queue = new DeliveryQueue<EventRecord>({
   capacity: 100,
-  partition: candidates => Math.min(20, candidates.length),
+  partition: (candidates) => Math.min(20, candidates.length),
 });
 
-queue.enqueue({ name: 'opened', createdAt: Date.now() }); // => true
+queue.enqueue({ name: "opened", createdAt: Date.now() }); // => true
 queue.configured; // => false
 
-queue.configure(async items => {
-  const response = await fetch('/api/events', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+queue.configure(async (items) => {
+  const response = await fetch("/api/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(items),
   });
   if (!response.ok) throw new Error(`Send failed: ${response.status}`);
@@ -1163,10 +1159,10 @@ sequentially; each call's Promise settles after its own target is acknowledged. 
 target, so earlier calls need not wait for later additions.
 
 ```ts
-queue.enqueue({ name: 'first', createdAt: Date.now() });
+queue.enqueue({ name: "first", createdAt: Date.now() });
 const first = queue.flush();
 
-queue.enqueue({ name: 'second', createdAt: Date.now() });
+queue.enqueue({ name: "second", createdAt: Date.now() });
 const second = queue.flush();
 
 await first; // Wait only for the first entry's acknowledgment
@@ -1180,12 +1176,12 @@ you can also choose a consecutive group based on the first entry's context:
 
 ```ts
 const queue = new DeliveryQueue<{ context: string; value: string }>({
-  partition: candidates => {
+  partition: (candidates) => {
     const context = candidates[0]!.context;
-    const end = candidates.findIndex(item => item.context !== context);
+    const end = candidates.findIndex((item) => item.context !== context);
     return end === -1 ? candidates.length : end;
   },
-  request: async items => {
+  request: async (items) => {
     // All entries share a context; dispatch to the corresponding sender here
     console.log(items);
   },
@@ -1223,21 +1219,21 @@ function substitute(
 ): string;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `string` | Template containing placeholders |
-| `interpolation` | `Record<string, …>` | Interpolation map |
+| Parameter       | Type                | Description                      |
+| --------------- | ------------------- | -------------------------------- |
+| `data`          | `string`            | Template containing placeholders |
+| `interpolation` | `Record<string, …>` | Interpolation map                |
 
-| Return | Description |
-| --- | --- |
+| Return   | Description         |
+| -------- | ------------------- |
 | `string` | Interpolated string |
 
 ```ts
-import { substitute } from '@momots/core/substitute';
+import { substitute } from "@momots/core/substitute";
 
-substitute('hello {{name}}', { name: 'momo' });    // => 'hello momo'
-substitute('hello {{name|friend}}', {});           // => 'hello friend'
-substitute('hello {{name}}', {});                  // => 'hello name'
+substitute("hello {{name}}", { name: "momo" }); // => 'hello momo'
+substitute("hello {{name|friend}}", {}); // => 'hello friend'
+substitute("hello {{name}}", {}); // => 'hello name'
 ```
 
 ## Text masking
@@ -1258,29 +1254,29 @@ interface VeilParams {
 function veil(value: string, params?: VeilParams): string;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `value` | `string` | String to mask |
-| `params` | `VeilParams` | Defaults to `{ fore: 0, tail: 0, mask: '*' }`, masking all graphemes |
-| `params.fore` | `number` | Leading graphemes to retain; nonnegative integer |
-| `params.tail` | `number` | Trailing graphemes to retain; nonnegative integer |
-| `params.mask` | `string` | Replacement per masked grapheme, default `'*'`; allows empty strings, multiple characters, or emoji |
+| Parameter     | Type         | Description                                                                                         |
+| ------------- | ------------ | --------------------------------------------------------------------------------------------------- |
+| `value`       | `string`     | String to mask                                                                                      |
+| `params`      | `VeilParams` | Defaults to `{ fore: 0, tail: 0, mask: '*' }`, masking all graphemes                                |
+| `params.fore` | `number`     | Leading graphemes to retain; nonnegative integer                                                    |
+| `params.tail` | `number`     | Trailing graphemes to retain; nonnegative integer                                                   |
+| `params.mask` | `string`     | Replacement per masked grapheme, default `'*'`; allows empty strings, multiple characters, or emoji |
 
 Invalid `fore` or `tail` values throw `RangeError` even when `value` is empty.
 
-| Return | Description |
-| --- | --- |
+| Return   | Description                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
 | `string` | Masked string; returns the original when retained ranges cover/overlap, and an empty string for empty input |
 
 ```ts
-import { veil } from '@momots/core/veil';
+import { veil } from "@momots/core/veil";
 
-veil('abcdefghij', { fore: 2, tail: 3 }); // => 'ab*****hij'
-veil('张三丰', { fore: 1, tail: 0 }); // => '张**'
-veil('A👨‍👩‍👧‍👦B', { fore: 1, tail: 1, mask: '•' }); // => 'A•B'
-veil('abc'); // => '***'
-veil('abc', { fore: 2, tail: 2 }); // => 'abc'
-veil(''); // => ''
+veil("abcdefghij", { fore: 2, tail: 3 }); // => 'ab*****hij'
+veil("张三丰", { fore: 1, tail: 0 }); // => '张**'
+veil("A👨‍👩‍👧‍👦B", { fore: 1, tail: 1, mask: "•" }); // => 'A•B'
+veil("abc"); // => '***'
+veil("abc", { fore: 2, tail: 2 }); // => 'abc'
+veil(""); // => ''
 ```
 
 ## Numeric conversion
@@ -1297,14 +1293,14 @@ hooks are not called.
 function toFinite(value: unknown): number | undefined;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `value` | `unknown` | Finite numeric primitive or decimal string to convert |
+| Parameter | Type      | Description                                           |
+| --------- | --------- | ----------------------------------------------------- |
+| `value`   | `unknown` | Finite numeric primitive or decimal string to convert |
 
-| Return | Description |
-| --- | --- |
-| `number` | Original finite number or finite conversion of a valid string |
-| `undefined` | Invalid type/format, `NaN`, infinity, or conversion overflow |
+| Return      | Description                                                   |
+| ----------- | ------------------------------------------------------------- |
+| `number`    | Original finite number or finite conversion of a valid string |
+| `undefined` | Invalid type/format, `NaN`, infinity, or conversion overflow  |
 
 Strings trim surrounding ECMAScript whitespace and must then match a complete decimal format.
 Optional `+` / `-`, leading zeros, integers, and decimals are accepted; at least one side of a decimal point needs ASCII digits,
@@ -1316,17 +1312,17 @@ units, and incomplete numbers are rejected. Booleans, nullish values, `bigint`, 
 also return `undefined`.
 
 ```ts
-import { toFinite } from '@momots/core/toFinite';
+import { toFinite } from "@momots/core/toFinite";
 
 toFinite(42); // => 42
-toFinite(' +0012.5e2 '); // => 1250
-toFinite('.5'); // => 0.5
-toFinite('12.'); // => 12
-toFinite('1.e3'); // => 1000
-toFinite('0x10'); // => undefined
-toFinite('12px'); // => undefined
-toFinite('1e+'); // => undefined
-toFinite('1e309'); // => undefined
+toFinite(" +0012.5e2 "); // => 1250
+toFinite(".5"); // => 0.5
+toFinite("12."); // => 12
+toFinite("1.e3"); // => 1000
+toFinite("0x10"); // => undefined
+toFinite("12px"); // => undefined
+toFinite("1e+"); // => undefined
+toFinite("1e309"); // => undefined
 toFinite(true); // => undefined
 toFinite(new Number(1)); // => undefined
 ```
@@ -1335,14 +1331,14 @@ String conversion follows `Number` rounding and underflow rules without guarante
 results, check the converted value with `isSafeInteger`.
 
 ```ts
-import { isSafeInteger } from '@momots/core/guard/isSafeInteger';
+import { isSafeInteger } from "@momots/core/guard/isSafeInteger";
 
-toFinite('9007199254740993'); // => 9007199254740992
-toFinite('1e-400'); // => 0
-Object.is(toFinite('-1e-400'), -0); // => true
+toFinite("9007199254740993"); // => 9007199254740992
+toFinite("1e-400"); // => 0
+Object.is(toFinite("-1e-400"), -0); // => true
 
-isSafeInteger(toFinite('42')); // => true
-isSafeInteger(toFinite('1.5')); // => false
+isSafeInteger(toFinite("42")); // => true
+isSafeInteger(toFinite("1.5")); // => false
 ```
 
 ## Digit sums
@@ -1361,22 +1357,22 @@ negative, fractional, or scientific-notation numbers produce `NaN` because of th
 const sumdig = (digits: string | number): number;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `digits` | `string \| number` | Number or digit string to sum |
+| Parameter | Type               | Description                   |
+| --------- | ------------------ | ----------------------------- |
+| `digits`  | `string \| number` | Number or digit string to sum |
 
-| Return | Description |
-| --- | --- |
+| Return   | Description                                        |
+| -------- | -------------------------------------------------- |
 | `number` | Sum of per-character numeric conversions, or `NaN` |
 
 ```ts
-import { sumdig } from '@momots/core/sumdig';
+import { sumdig } from "@momots/core/sumdig";
 
-sumdig(1234);  // => 10
-sumdig('909'); // => 18
-sumdig('12x'); // => NaN
-sumdig('1 2'); // => 3; the space contributes 0
-sumdig('');    // => 0
+sumdig(1234); // => 10
+sumdig("909"); // => 18
+sumdig("12x"); // => NaN
+sumdig("1 2"); // => 3; the space contributes 0
+sumdig(""); // => 0
 ```
 
 ## Property paths
@@ -1392,14 +1388,14 @@ Paths contain string or numeric segments: strings are object property names, num
 Instances only record locations; to read data, pass both data and path to static `read`:
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-const path = PropertyPath.from('users[0].name');
+const path = PropertyPath.from("users[0].name");
 path.segments; // => ['users', 0, 'name']
 path.name; // => 'name'
 path.parent?.toString(); // => 'users[0]'
 
-const data = { users: [{ name: 'Mango' }] };
+const data = { users: [{ name: "Mango" }] };
 PropertyPath.read(data, path); // => { exists: true, value: 'Mango' }
 ```
 
@@ -1410,14 +1406,14 @@ Constructing a path neither requires data to exist nor creates properties.
 
 Common expressions and their parsed results:
 
-| Expression | Segments | Meaning |
-| --- | --- | --- |
-| `users[0].name` | `['users', 0, 'name']` | First user's name property |
-| `records.0` | `['records', '0']` | Property named `'0'` on the records object |
-| `records[0]` | `['records', 0]` | Index `0` in the records array |
-| `["a.b"]` | `['a.b']` | One property with a dot in its name |
-| `[""]` | `['']` | Property with an empty name |
-| Empty string | `[]` | Root path representing all data |
+| Expression      | Segments               | Meaning                                    |
+| --------------- | ---------------------- | ------------------------------------------ |
+| `users[0].name` | `['users', 0, 'name']` | First user's name property                 |
+| `records.0`     | `['records', '0']`     | Property named `'0'` on the records object |
+| `records[0]`    | `['records', 0]`       | Index `0` in the records array             |
+| `["a.b"]`       | `['a.b']`              | One property with a dot in its name        |
+| `[""]`          | `['']`                 | Property with an empty name                |
+| Empty string    | `[]`                   | Root path representing all data            |
 
 For names containing dots, brackets, whitespace, quotes, or backslashes, use JSON double-quoted bracket syntax.
 Alternatively pass a segment array, such as `PropertyPath.from(['a.b'])`; strings in arrays are not parsed again.
@@ -1428,37 +1424,37 @@ Numeric indices must be integers from `0` to `2 ** 32 - 2`. Expression indices u
 
 #### Methods
 
-| Method | Return | Description |
-| --- | --- | --- |
-| `from(source)` | `PropertyPath` | Static constructor; see its entry below |
-| `read(source, path)` | `PropertyPathRead` | Static own-property reader, distinguishing absence from `undefined`; see below |
-| `toSegment(value)` | `PropertyPathSegment` | Static validation/normalization of one segment; see below |
-| `toSegments(values)` | `readonly PropertyPathSegment[]` | Static validation returning a new frozen segment array; see below |
-| `append(segment)` | `PropertyPath` | Append one complete segment to a new path; strings are not expressions and invalid segments follow `toSegment` errors |
-| `resolve(expression)` | `PropertyPath` | Resolve an expression; relative forms start at the current path; see Relative paths below |
-| `isPrefixOf(other)` | `boolean` | Compare complete segments for prefix/equality; root prefixes every path |
-| `overlaps(other)` | `boolean` | `true` for equal or ancestor-related paths; distinct siblings do not overlap |
-| `toString()` | `string` | Canonical parseable expression; root returns `''`; original expression spelling is not retained |
+| Method                | Return                           | Description                                                                                                           |
+| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `from(source)`        | `PropertyPath`                   | Static constructor; see its entry below                                                                               |
+| `read(source, path)`  | `PropertyPathRead`               | Static own-property reader, distinguishing absence from `undefined`; see below                                        |
+| `toSegment(value)`    | `PropertyPathSegment`            | Static validation/normalization of one segment; see below                                                             |
+| `toSegments(values)`  | `readonly PropertyPathSegment[]` | Static validation returning a new frozen segment array; see below                                                     |
+| `append(segment)`     | `PropertyPath`                   | Append one complete segment to a new path; strings are not expressions and invalid segments follow `toSegment` errors |
+| `resolve(expression)` | `PropertyPath`                   | Resolve an expression; relative forms start at the current path; see Relative paths below                             |
+| `isPrefixOf(other)`   | `boolean`                        | Compare complete segments for prefix/equality; root prefixes every path                                               |
+| `overlaps(other)`     | `boolean`                        | `true` for equal or ancestor-related paths; distinct siblings do not overlap                                          |
+| `toString()`          | `string`                         | Canonical parseable expression; root returns `''`; original expression spelling is not retained                       |
 
 #### Properties
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `root` | `PropertyPath` | Static root path with an empty segment sequence |
-| `segments` | `readonly PropertyPathSegment[]` | Frozen complete segment array, copied at construction so later source-array changes do not affect the path |
-| `key` | `PropertyPathKey` | Stable JSON-array encoding; equal paths share keys, while string and numeric segments differ; use for path equality |
-| `name` | `string` | Display name of the final segment; numbers become strings and root returns `''`; does not include the full path |
-| `parent` | `PropertyPath \| undefined` | Parent path; a single segment's parent is `root`, whose parent is `undefined` |
+| Property   | Type                             | Description                                                                                                         |
+| ---------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `root`     | `PropertyPath`                   | Static root path with an empty segment sequence                                                                     |
+| `segments` | `readonly PropertyPathSegment[]` | Frozen complete segment array, copied at construction so later source-array changes do not affect the path          |
+| `key`      | `PropertyPathKey`                | Stable JSON-array encoding; equal paths share keys, while string and numeric segments differ; use for path equality |
+| `name`     | `string`                         | Display name of the final segment; numbers become strings and root returns `''`; does not include the full path     |
+| `parent`   | `PropertyPath \| undefined`      | Parent path; a single segment's parent is `root`, whose parent is `undefined`                                       |
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-PropertyPath.from('user.name').name; // => 'name'
-PropertyPath.from('company.name').name; // => 'name'
+PropertyPath.from("user.name").name; // => 'name'
+PropertyPath.from("company.name").name; // => 'name'
 
-PropertyPath.from('records.0').key; // => '["records","0"]'
-PropertyPath.from('records[0]').key; // => '["records",0]'
-PropertyPath.root.append('a.b').toString(); // => '["a.b"]'
+PropertyPath.from("records.0").key; // => '["records","0"]'
+PropertyPath.from("records[0]").key; // => '["records",0]'
+PropertyPath.root.append("a.b").toString(); // => '["a.b"]'
 ```
 
 `name` does not uniquely identify a full path. Compare `key` instead; it also distinguishes string property names from numeric indices.
@@ -1468,22 +1464,22 @@ PropertyPath.root.append('a.b').toString(); // => '["a.b"]'
 
 `from` accepts only absolute paths. Use instance `resolve` to work relative to an existing path:
 
-| Form | Resolution starting point |
-| --- | --- |
-| `.` or `./` | Return the current path itself |
-| `./x` | Append x to the current path |
-| `../x` | Append x to the parent; each additional `../` moves up another level |
-| No relative prefix, such as `users[0]` | Start at root |
+| Form                                   | Resolution starting point                                            |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `.` or `./`                            | Return the current path itself                                       |
+| `./x`                                  | Append x to the current path                                         |
+| `../x`                                 | Append x to the parent; each additional `../` moves up another level |
+| No relative prefix, such as `users[0]` | Start at root                                                        |
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-const city = PropertyPath.from('address.city');
-city.resolve('./code').toString(); // => 'address.city.code'
-city.resolve('../province').toString(); // => 'address.province'
-city.resolve('../../name').toString(); // => 'name'
-city.resolve('users[0]').toString(); // => 'users[0]'
-city.resolve('../../../name'); // Throws RangeError
+const city = PropertyPath.from("address.city");
+city.resolve("./code").toString(); // => 'address.city.code'
+city.resolve("../province").toString(); // => 'address.province'
+city.resolve("../../name").toString(); // => 'name'
+city.resolve("users[0]").toString(); // => 'users[0]'
+city.resolve("../../../name"); // Throws RangeError
 ```
 
 Going above root throws `RangeError`; invalid syntax throws `SyntaxError`; invalid numeric indices throw `RangeError`.
@@ -1494,25 +1490,25 @@ Going above root throws `RangeError`; invalid syntax throws `SyntaxError`; inval
 Both compare complete segments, so distinct siblings do not overlap:
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-const user = PropertyPath.from('users[0]');
-const path = PropertyPath.from('users[0].name');
+const user = PropertyPath.from("users[0]");
+const path = PropertyPath.from("users[0].name");
 user.isPrefixOf(path); // => true
 user.isPrefixOf(user); // => true
 path.overlaps(user); // => true
-path.overlaps(PropertyPath.from('users[0].age')); // => false
+path.overlaps(PropertyPath.from("users[0].age")); // => false
 ```
 
 ### PropertyPath.from
 
 Construct a path from any of these inputs:
 
-| Input | Handling |
-| --- | --- |
-| String | Parse with the grammar above; relative expressions such as `./` and `../` are rejected |
-| Segment array | Retain strings as full property names and numbers as array indices; copy and freeze the array |
-| Existing `PropertyPath` | Return the same instance unchanged |
+| Input                   | Handling                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| String                  | Parse with the grammar above; relative expressions such as `./` and `../` are rejected        |
+| Segment array           | Retain strings as full property names and numbers as array indices; copy and freeze the array |
+| Existing `PropertyPath` | Return the same instance unchanged                                                            |
 
 Empty strings and empty arrays return `PropertyPath.root`. Array entries containing `null`, `undefined`,
 or holes are not skipped; they fail validation with `TypeError`.
@@ -1523,35 +1519,35 @@ static from(
 ): PropertyPath;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `source` | `PropertyPath \| string \| readonly PropertyPathSegment[]` | Existing path, absolute expression, or segment array |
+| Parameter | Type                                                       | Description                                          |
+| --------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| `source`  | `PropertyPath \| string \| readonly PropertyPathSegment[]` | Existing path, absolute expression, or segment array |
 
-| Return | Description |
-| --- | --- |
+| Return         | Description                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
 | `PropertyPath` | Frozen instance; existing instances return themselves, while `''` and `[]` return `PropertyPath.root` |
 
 Common failures:
 
-| Cause | Exception |
-| --- | --- |
-| Invalid expression syntax or a relative expression | `SyntaxError` |
-| Invalid input/segment type or a sparse segment array | `TypeError` |
-| Numeric segment is not a valid array index | `RangeError` |
+| Cause                                                | Exception     |
+| ---------------------------------------------------- | ------------- |
+| Invalid expression syntax or a relative expression   | `SyntaxError` |
+| Invalid input/segment type or a sparse segment array | `TypeError`   |
+| Numeric segment is not a valid array index           | `RangeError`  |
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-const path = PropertyPath.from('users[0].name');
+const path = PropertyPath.from("users[0].name");
 path.segments; // => ['users', 0, 'name']
 PropertyPath.from(path) === path; // => true
-PropertyPath.from('') === PropertyPath.root; // => true
+PropertyPath.from("") === PropertyPath.root; // => true
 PropertyPath.from([]) === PropertyPath.root; // => true
-PropertyPath.from(['a.b']).toString(); // => '["a.b"]'
-PropertyPath.from('a[foo]').toString(); // => 'a.foo'
-PropertyPath.from('../name'); // Throws SyntaxError
+PropertyPath.from(["a.b"]).toString(); // => '["a.b"]'
+PropertyPath.from("a[foo]").toString(); // => 'a.foo'
+PropertyPath.from("../name"); // Throws SyntaxError
 PropertyPath.from(new Array(1)); // Throws TypeError
-PropertyPath.from(['users', -1]); // Throws RangeError
+PropertyPath.from(["users", -1]); // Throws RangeError
 ```
 
 ### PropertyPath.read
@@ -1560,11 +1556,11 @@ Read a path from data and report both whether the target exists and its value. T
 missing properties from existing properties containing `undefined`:
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-PropertyPath.read({ name: undefined }, 'name');
+PropertyPath.read({ name: undefined }, "name");
 // => { exists: true, value: undefined }
-PropertyPath.read({}, 'name'); // => { exists: false }
+PropertyPath.read({}, "name"); // => { exists: false }
 ```
 
 Paths validate through `from` before reading, throwing the corresponding error for invalid input. Empty strings, empty arrays, and
@@ -1581,43 +1577,43 @@ static read(
 ): PropertyPathRead;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `source` | `unknown` | Data to read; root accepts any source value |
-| `path` | `PropertyPath \| string \| readonly PropertyPathSegment[]` | Existing path, absolute expression, or segment array; same validation as `from` |
+| Parameter | Type                                                       | Description                                                                     |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `source`  | `unknown`                                                  | Data to read; root accepts any source value                                     |
+| `path`    | `PropertyPath \| string \| readonly PropertyPathSegment[]` | Existing path, absolute expression, or segment array; same validation as `from` |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------ |
 | `PropertyPathRead` | With `exists: true`, includes `value: unknown`; with `exists: false`, has no `value` field |
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-PropertyPath.read({ user: { name: 'Mango' } }, 'user.name');
+PropertyPath.read({ user: { name: "Mango" } }, "user.name");
 // => { exists: true, value: 'Mango' }
-PropertyPath.read(undefined, ''); // => { exists: true, value: undefined }
+PropertyPath.read(undefined, ""); // => { exists: true, value: undefined }
 ```
 
 #### Property names and array indices
 
 Reading does not convert between string `'0'` and numeric `0`:
 
-| Segment | Traversable value | Readable locations |
-| --- | --- | --- |
+| Segment                           | Traversable value                               | Readable locations                               |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
 | String, such as `'name'` or `'0'` | Plain objects, including null-prototype objects | Own properties only, without prototype traversal |
-| Number, such as `0` | Arrays | Own indices, excluding holes |
+| Number, such as `0`               | Arrays                                          | Own indices, excluding holes                     |
 
 Arrays are recognized first, then other values are checked for plain objects. Arrays accept only numeric segments even with modified prototypes.
 
 ```ts
-import { PropertyPath } from '@momots/core/property-path';
+import { PropertyPath } from "@momots/core/property-path";
 
-PropertyPath.read({ records: ['Mango'] }, 'records[0]');
+PropertyPath.read({ records: ["Mango"] }, "records[0]");
 // => { exists: true, value: 'Mango' }
-PropertyPath.read({ records: ['Mango'] }, 'records.0'); // => { exists: false }
-PropertyPath.read({ records: { '0': 'Mango' } }, 'records.0');
+PropertyPath.read({ records: ["Mango"] }, "records.0"); // => { exists: false }
+PropertyPath.read({ records: { "0": "Mango" } }, "records.0");
 // => { exists: true, value: 'Mango' }
-PropertyPath.read({ records: { '0': 'Mango' } }, 'records[0]');
+PropertyPath.read({ records: { "0": "Mango" } }, "records[0]");
 // => { exists: false }
 ```
 
@@ -1635,17 +1631,17 @@ Validate and normalize one unknown segment. Strings remain unchanged, including 
 static toSegment(value: unknown): PropertyPathSegment;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `value` | `unknown` | Segment to validate; `null`, `undefined`, and other non-string/non-number values throw `TypeError`; invalid numbers throw `RangeError` |
+| Parameter | Type      | Description                                                                                                                            |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`   | `unknown` | Segment to validate; `null`, `undefined`, and other non-string/non-number values throw `TypeError`; invalid numbers throw `RangeError` |
 
-| Return | Description |
-| --- | --- |
+| Return                | Description                                       |
+| --------------------- | ------------------------------------------------- |
 | `PropertyPathSegment` | Original string or normalized valid numeric index |
 
 ```ts
-PropertyPath.toSegment('a.b'); // => 'a.b'
-PropertyPath.toSegment('0'); // => '0'
+PropertyPath.toSegment("a.b"); // => 'a.b'
+PropertyPath.toSegment("0"); // => '0'
 PropertyPath.toSegment(-0); // => 0
 PropertyPath.toSegment(null); // Throws TypeError
 PropertyPath.toSegment(1.5); // Throws RangeError
@@ -1659,22 +1655,22 @@ Validate each segment in order and return a new frozen array without mutating in
 static toSegments(values: readonly unknown[]): readonly PropertyPathSegment[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `values` | `readonly unknown[]` | Array to validate; rejects nonarrays, nullish entries, and holes; numbers follow `toSegment`. Element errors preserve `TypeError` / `RangeError` with a zero-based index in the message |
+| Parameter | Type                 | Description                                                                                                                                                                             |
+| --------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `values`  | `readonly unknown[]` | Array to validate; rejects nonarrays, nullish entries, and holes; numbers follow `toSegment`. Element errors preserve `TypeError` / `RangeError` with a zero-based index in the message |
 
-| Return | Description |
-| --- | --- |
+| Return                           | Description                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
 | `readonly PropertyPathSegment[]` | New frozen array retaining order and length; empty input still produces a new array |
 
 ```ts
-const source = ['users', -0, 'name'];
+const source = ["users", -0, "name"];
 const segments = PropertyPath.toSegments(source);
 segments; // => ['users', 0, 'name']
 segments === source; // => false
 Object.isFrozen(segments); // => true
-PropertyPath.toSegments(['users', undefined]); // TypeError, index 1
-PropertyPath.toSegments(['users', -1]); // RangeError, index 1
+PropertyPath.toSegments(["users", undefined]); // TypeError, index 1
+PropertyPath.toSegments(["users", -1]); // RangeError, index 1
 PropertyPath.toSegments(new Array(1)); // TypeError, index 0
 ```
 
@@ -1708,25 +1704,25 @@ function ascend<T>(
 ): T | undefined;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `target` | `T` | Value whose ancestors are searched; it is not tested itself |
-| `preimage` | `(value: T) => T \| null \| undefined` | Returns the immediate parent, or a nullish value at the root |
-| `predicate` | `(value: T) => boolean` | Accepts the ancestor to return |
-| `options.depth` | `number` | Non-negative safe integer limiting inspected ancestors; defaults to `99` |
+| Parameter       | Type                                   | Description                                                              |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------------ |
+| `target`        | `T`                                    | Value whose ancestors are searched; it is not tested itself              |
+| `preimage`      | `(value: T) => T \| null \| undefined` | Returns the immediate parent, or a nullish value at the root             |
+| `predicate`     | `(value: T) => boolean`                | Accepts the ancestor to return                                           |
+| `options.depth` | `number`                               | Non-negative safe integer limiting inspected ancestors; defaults to `99` |
 
 ```ts
-import { ascend } from '@momots/core/ascend';
+import { ascend } from "@momots/core/ascend";
 
 const parents = new Map<string, string>([
-  ['leaf', 'branch'],
-  ['branch', 'root'],
+  ["leaf", "branch"],
+  ["branch", "root"],
 ]);
 
 ascend(
-  'leaf',
+  "leaf",
   (node) => parents.get(node),
-  (node) => node === 'root',
+  (node) => node === "root",
   { depth: 2 },
 ); // => 'root'
 ```
@@ -1753,10 +1749,7 @@ Inputs should have unique IDs and acyclic parent relationships. `orphan: 'throw'
 not cycles.
 
 ```ts
-function unflat<
-  T extends PlainObject,
-  const C extends string = 'children',
->(
+function unflat<T extends PlainObject, const C extends string = "children">(
   data: T[],
   params?: {
     names?: Names<T, C>;
@@ -1765,22 +1758,22 @@ function unflat<
 ): TreeNode<T, C>[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `data` | `T[]` | Flat node list to reconstruct |
-| `params.names` | `Names<T, C>` | Custom `id`, `parent`, and `children` names |
+| Parameter       | Type                             | Description                                       |
+| --------------- | -------------------------------- | ------------------------------------------------- |
+| `data`          | `T[]`                            | Flat node list to reconstruct                     |
+| `params.names`  | `Names<T, C>`                    | Custom `id`, `parent`, and `children` names       |
 | `params.orphan` | `'root' \| 'throw' \| 'discard'` | Orphan policy, default `'root'` (promote to root) |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description               |
+| ------------------ | ------------------------- |
 | `TreeNode<T, C>[]` | Reconstructed tree/forest |
 
 ```ts
-import { unflat } from '@momots/core/tree/unflat';
+import { unflat } from "@momots/core/tree/unflat";
 
 const tree = unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
+  { id: "root", parent: null },
+  { id: "a", parent: "root" },
 ]);
 // => [{ id: 'root', parent: null, children: [{ id: 'a', parent: 'root', children: [] }] }]
 ```
@@ -1792,29 +1785,29 @@ Flatten a tree into a list. Output entries omit `children` and add `parent` poin
 ```ts
 function flat<
   T extends PlainObject,
-  const C extends string = 'children',
-  P extends string = 'parent',
+  const C extends string = "children",
+  P extends string = "parent",
 >(
   tree: TreeNode<T, C>[],
   params?: { names?: Names<T, C, P> },
 ): (T & { [K in P]?: PropertyKey })[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree to flatten |
-| `params.names` | `Names<T, C, P>` | Custom field names |
+| Parameter      | Type               | Description        |
+| -------------- | ------------------ | ------------------ |
+| `tree`         | `TreeNode<T, C>[]` | Tree to flatten    |
+| `params.names` | `Names<T, C, P>`   | Custom field names |
 
-| Return | Description |
-| --- | --- |
+| Return          | Description                              |
+| --------------- | ---------------------------------------- |
 | Flat node array | Each item has `parent` and no `children` |
 
 ```ts
-import { flat, unflat } from '@momots/core';
+import { flat, unflat } from "@momots/core";
 
 const tree = unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
+  { id: "root", parent: null },
+  { id: "a", parent: "root" },
 ]);
 
 flat(tree);
@@ -1831,8 +1824,8 @@ Traverse the entire tree breadth-first. The callback receives node, depth (root 
 ```ts
 function visit<
   T extends PlainObject,
-  const C extends string = 'children',
-  P extends string = 'parent',
+  const C extends string = "children",
+  P extends string = "parent",
 >(
   tree: TreeNode<T, C>[],
   callback?: (
@@ -1844,22 +1837,22 @@ function visit<
 ): number;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree to traverse |
-| `callback` | Visitor callback | Optional; called once per node |
-| `params.names` | `Names<T, C, P>` | Custom field names |
+| Parameter      | Type               | Description                    |
+| -------------- | ------------------ | ------------------------------ |
+| `tree`         | `TreeNode<T, C>[]` | Tree to traverse               |
+| `callback`     | Visitor callback   | Optional; called once per node |
+| `params.names` | `Names<T, C, P>`   | Custom field names             |
 
-| Return | Description |
-| --- | --- |
+| Return   | Description   |
+| -------- | ------------- |
 | `number` | Maximum depth |
 
 ```ts
-import { visit, unflat } from '@momots/core';
+import { visit, unflat } from "@momots/core";
 
 const tree = unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
+  { id: "root", parent: null },
+  { id: "a", parent: "root" },
 ]);
 
 visit(tree, (node, depth) => {
@@ -1875,30 +1868,29 @@ Return maximum tree depth. Root depth is `0`; an empty tree returns `0`.
 ```ts
 function height<
   T extends PlainObject,
-  const C extends string = 'children',
-  P extends string = 'parent',
->(
-  tree: TreeNode<T, C>[],
-  params?: { names?: Names<T, C, P> },
-): number;
+  const C extends string = "children",
+  P extends string = "parent",
+>(tree: TreeNode<T, C>[], params?: { names?: Names<T, C, P> }): number;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree whose depth is needed |
-| `params.names` | `Names<T, C, P>` | Custom field names |
+| Parameter      | Type               | Description                |
+| -------------- | ------------------ | -------------------------- |
+| `tree`         | `TreeNode<T, C>[]` | Tree whose depth is needed |
+| `params.names` | `Names<T, C, P>`   | Custom field names         |
 
-| Return | Description |
-| --- | --- |
+| Return   | Description          |
+| -------- | -------------------- |
 | `number` | Deepest node's depth |
 
 ```ts
-import { height, unflat } from '@momots/core';
+import { height, unflat } from "@momots/core";
 
-height(unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
-])); // => 1
+height(
+  unflat([
+    { id: "root", parent: null },
+    { id: "a", parent: "root" },
+  ]),
+); // => 1
 ```
 
 ### leaves
@@ -1908,30 +1900,32 @@ Collect all leaf nodes breadth-first. Nodes without `children`, or whose `childr
 ```ts
 function leaves<
   T extends PlainObject,
-  const C extends string = 'children',
-  P extends string = 'parent',
+  const C extends string = "children",
+  P extends string = "parent",
 >(
   tree: TreeNode<T, C>[],
   params?: { names?: Names<T, C, P> },
 ): TreeNode<T, C>[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree to find leaves in |
-| `params.names` | `Names<T, C, P>` | Custom field names |
+| Parameter      | Type               | Description            |
+| -------------- | ------------------ | ---------------------- |
+| `tree`         | `TreeNode<T, C>[]` | Tree to find leaves in |
+| `params.names` | `Names<T, C, P>`   | Custom field names     |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description         |
+| ------------------ | ------------------- |
 | `TreeNode<T, C>[]` | Leaves in BFS order |
 
 ```ts
-import { leaves, unflat } from '@momots/core';
+import { leaves, unflat } from "@momots/core";
 
-leaves(unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
-])).map((n) => n.id);
+leaves(
+  unflat([
+    { id: "root", parent: null },
+    { id: "a", parent: "root" },
+  ]),
+).map((n) => n.id);
 // => ['a']
 ```
 
@@ -1942,8 +1936,8 @@ Select one cascading path through tree levels. At each level, choose the **first
 ```ts
 function cascade<
   T extends PlainObject,
-  const C extends string = 'children',
-  P extends string = 'parent',
+  const C extends string = "children",
+  P extends string = "parent",
 >(
   tree: TreeNode<T, C>[],
   predicate: (
@@ -1956,26 +1950,26 @@ function cascade<
 ): Omit<TreeNode<T, C>, C>[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree to search |
-| `predicate` | Predicate function | Select each level's node; receives node, index, depth, and parent |
-| `params.names` | `Names<T, C, P>` | Custom field names |
+| Parameter      | Type               | Description                                                       |
+| -------------- | ------------------ | ----------------------------------------------------------------- |
+| `tree`         | `TreeNode<T, C>[]` | Tree to search                                                    |
+| `predicate`    | Predicate function | Select each level's node; receives node, index, depth, and parent |
+| `params.names` | `Names<T, C, P>`   | Custom field names                                                |
 
-| Return | Description |
-| --- | --- |
+| Return     | Description                                                  |
+| ---------- | ------------------------------------------------------------ |
 | Path array | Root through the last matching node, with `children` omitted |
 
 ```ts
-import { cascade, unflat } from '@momots/core';
+import { cascade, unflat } from "@momots/core";
 
 cascade(
   unflat([
-    { id: 'root', parent: null },
-    { id: 'a', parent: 'root' },
-    { id: 'b', parent: 'root' },
+    { id: "root", parent: null },
+    { id: "a", parent: "root" },
+    { id: "b", parent: "root" },
   ]),
-  (node) => node.id === 'a' || node.id === 'root',
+  (node) => node.id === "a" || node.id === "root",
 );
 // => [{ id: 'root', parent: null }, { id: 'a', parent: 'root' }]
 ```
@@ -1985,37 +1979,34 @@ cascade(
 Prune bottom-up. Process children recursively first; keep parents with surviving children, otherwise let `predicate` decide. Clone input first, **without mutating** the original tree.
 
 ```ts
-function prune<
-  T extends PlainObject,
-  const C extends string = 'children',
->(
+function prune<T extends PlainObject, const C extends string = "children">(
   tree: TreeNode<T, C>[],
   predicate: (val: TreeNode<T, C>, parent?: TreeNode<T, C>) => unknown,
   params?: { names?: Names<T, C>; parent?: TreeNode<T, C> },
 ): TreeNode<T, C>[];
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `tree` | `TreeNode<T, C>[]` | Tree to prune |
-| `predicate` | Predicate function | Decide whether to keep leaves or empty parents |
-| `params.names` | `Names<T, C>` | Custom field names |
-| `params.parent` | `TreeNode<T, C>` | Internal recursion state; normally omitted by callers |
+| Parameter       | Type               | Description                                           |
+| --------------- | ------------------ | ----------------------------------------------------- |
+| `tree`          | `TreeNode<T, C>[]` | Tree to prune                                         |
+| `predicate`     | Predicate function | Decide whether to keep leaves or empty parents        |
+| `params.names`  | `Names<T, C>`      | Custom field names                                    |
+| `params.parent` | `TreeNode<T, C>`   | Internal recursion state; normally omitted by callers |
 
-| Return | Description |
-| --- | --- |
+| Return             | Description     |
+| ------------------ | --------------- |
 | `TreeNode<T, C>[]` | New pruned tree |
 
 ```ts
-import { prune, unflat } from '@momots/core';
+import { prune, unflat } from "@momots/core";
 
 const tree = unflat([
-  { id: 'root', parent: null },
-  { id: 'a', parent: 'root' },
-  { id: 'b', parent: 'root' },
+  { id: "root", parent: null },
+  { id: "a", parent: "root" },
+  { id: "b", parent: "root" },
 ]);
 
-prune(tree, (node) => node.id === 'a');
+prune(tree, (node) => node.id === "a");
 // root does not match the predicate but remains as a's ancestor.
 // => [{ id: 'root', parent: null, children: [
 //   { id: 'a', parent: 'root', children: [] },
@@ -2105,7 +2096,7 @@ A state update: either a new value or a function deriving it from the previous v
 `Updater` describes the argument accepted by a setter, not the setter itself. A setter can be `(updater: Updater<T>) => void`.
 
 ```ts
-import type { Updater } from '@momots/core/types';
+import type { Updater } from "@momots/core/types";
 
 const direct: Updater<number> = 1;
 const increment: Updater<number> = (prev = 0) => prev + 1;
@@ -2169,7 +2160,7 @@ The returned cancellation function must be idempotent and prevent pending callba
 for example with `setTimeout`:
 
 ```ts
-import type { Timer } from '@momots/core/types';
+import type { Timer } from "@momots/core/types";
 
 const timer: Timer = {
   schedule(callback, milliseconds) {
@@ -2178,31 +2169,8 @@ const timer: Timer = {
   },
 };
 
-const cancel = timer.schedule(() => console.log('done'), 1000);
+const cancel = timer.schedule(() => console.log("done"), 1000);
 cancel();
-```
-
-### Callable
-
-```ts
-type Callable = (...args: never[]) => unknown;
-```
-
-Base callable-function constraint for internal type inference.
-
-```ts
-import type {
-  MaybeArray,
-  NonEmptyish,
-  Realizable,
-  Updater,
-} from '@momots/core/types';
-
-type Names = MaybeArray<string>;                    // string | string[] | readonly string[]
-type Thunk = Realizable<number, [string]>;           // number | ((s: string) => number)
-type Clean = NonEmptyish<string | '' | null>;       // string
-type Update = Updater<string>;                       // string | ((prev?: string) => string)
-type SetValue = (updater: Updater<string>) => void;  // setter
 ```
 
 ## Type assertions
@@ -2210,6 +2178,39 @@ type SetValue = (updater: Updater<string>) => void;  // setter
 Subpath: `cast/*`
 
 These functions affect only TypeScript types and neither copy nor mutate input at runtime.
+
+### optional
+
+Treat fields typed as `T | undefined` as exact optional properties. `{ href: string | undefined }`
+becomes `{ href?: string }`, so it can be assigned to `{ href?: string }` when
+`exactOptionalPropertyTypes` is enabled. Runtime returns the same object and does not delete keys whose value is `undefined`.
+
+Do not wrap a whole object that has required fields whose types already include `undefined`, such as `title: ReactNode`.
+Those fields would also become optional. Prefer applying it only to fields that actually mean absence.
+
+Available only by subpath, not re-exported from the root.
+
+```ts
+const optional = <T>(value: T): UndefinedToOptional<T>;
+```
+
+| Parameter | Type | Description                                         |
+| --------- | ---- | --------------------------------------------------- |
+| `value`   | `T`  | Value to treat under exact optional property rules  |
+
+| Return                     | Description                                                              |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `UndefinedToOptional<T>`   | The same value with `undefined` union fields rewritten as optional keys  |
+
+```ts
+import { optional } from "@momots/core/cast/optional";
+
+const source = { href: undefined as string | undefined };
+const props: { href?: string } = optional(source);
+
+props === source; // => true
+"href" in source; // => true
+```
 
 ### writable
 
@@ -2223,20 +2224,20 @@ Available only by subpath, not re-exported from the root.
 const writable = <T>(value: T): Writable<T>;
 ```
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| `value` | `T` | Value whose readonly constraint should be removed |
+| Parameter | Type | Description                                       |
+| --------- | ---- | ------------------------------------------------- |
+| `value`   | `T`  | Value whose readonly constraint should be removed |
 
-| Return | Description |
-| --- | --- |
+| Return        | Description                         |
+| ------------- | ----------------------------------- |
 | `Writable<T>` | The same value with a writable type |
 
 ```ts
-import { writable } from '@momots/core/cast/writable';
+import { writable } from "@momots/core/cast/writable";
 
-const source: Readonly<{ name: string }> = { name: 'momo' };
+const source: Readonly<{ name: string }> = { name: "momo" };
 const draft = writable(source);
-draft.name = 'kit';
+draft.name = "kit";
 
 draft === source; // => true
 source.name; // => 'kit'

@@ -1,5 +1,6 @@
 import { isArray, isNumber, isString } from 'remeda';
 
+import { optional } from '../cast/optional.js';
 import { isFinite } from '../guard/isFinite.js';
 import { isNonEmptyString } from '../guard/isNonEmptyString.js';
 import { isSafeInteger } from '../guard/isSafeInteger.js';
@@ -107,7 +108,9 @@ export function toErrorSummary(error: unknown): string | undefined {
           kind: 'object',
           lines: [],
           heading: heading(token.source),
-          path: token.issue ? issuePath(token.source) : undefined,
+          ...optional({
+            path: token.issue ? issuePath(token.source) : undefined,
+          }),
         });
         break;
       case 'group':

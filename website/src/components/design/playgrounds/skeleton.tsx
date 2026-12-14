@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
+
 import type {
   SkeletonShape,
   SkeletonVariant,
@@ -103,9 +105,11 @@ export function SkeletonPlayground() {
             <SkeletonText
               variant={variant}
               lines={Number.isFinite(parsedLines) ? parsedLines : 1}
-              lastLineRatio={
-                Number.isFinite(parsedRatio) ? parsedRatio : undefined
-              }
+              {...optional({
+                lastLineRatio: Number.isFinite(parsedRatio)
+                  ? parsedRatio
+                  : undefined,
+              })}
               className='text-momo-body-sm'
             />
           ) : (

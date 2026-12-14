@@ -19,7 +19,7 @@ export interface SequenceStorageRange {
    * 最大返回数量，须为非负安全整数；结果不得超过该值，`0` 返回空数组；
    * 省略表示读取 `after` 之后的全部记录。
    */
-  readonly limit?: number;
+  readonly limit?: number | undefined;
 }
 
 /**

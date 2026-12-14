@@ -210,23 +210,26 @@ export interface MenuSurfaceProps
     ContentProps,
     ContentSlotsProps<MenuContentSlots> {
   /** Item density. Submenus inherit their parent's size. Defaults to md. */
-  size?: ControlSize;
+  size?: ControlSize | undefined;
   /** Classes on the popup surface; use these to set a preferred width. */
-  className?: string;
-  positionerClassName?: string;
+  className?: string | undefined;
+  positionerClassName?: string | undefined;
   /** Shows an arrow pointing to the trigger. Defaults to false. */
-  showArrow?: boolean;
-  portalProps?: Omit<BaseMenu.Portal.Props, 'children' | 'keepMounted'>;
-  positionerProps?: Omit<
-    BaseMenu.Positioner.Props,
-    'children' | 'className' | 'hidden' | 'render'
-  >;
+  showArrow?: boolean | undefined;
+  portalProps?:
+    | Omit<BaseMenu.Portal.Props, 'children' | 'keepMounted'>
+    | undefined;
+  positionerProps?:
+    | Omit<
+        BaseMenu.Positioner.Props,
+        'children' | 'className' | 'hidden' | 'render'
+      >
+    | undefined;
   /** Motion owns render so the popup retains its entrance and exit animation. */
-  popupProps?: Omit<
-    BaseMenu.Popup.Props,
-    'children' | 'className' | 'hidden' | 'render'
-  >;
-  arrowProps?: Omit<BaseMenu.Arrow.Props, 'children'>;
+  popupProps?:
+    | Omit<BaseMenu.Popup.Props, 'children' | 'className' | 'hidden' | 'render'>
+    | undefined;
+  arrowProps?: Omit<BaseMenu.Arrow.Props, 'children'> | undefined;
 }
 
 function MenuSurface({

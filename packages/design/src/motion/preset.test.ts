@@ -35,12 +35,10 @@ describe('pose', () => {
     const target: TargetAndTransition = {
       x: [null, 12, null, 24, null],
       opacity: [null, 0.5, 1],
-      y: undefined,
     };
     expect(pose(target, 'off')).toEqual({
       x: [24, 24],
       opacity: [1, 1],
-      y: undefined,
     });
     expect(target.x).toEqual([null, 12, null, 24, null]);
   });

@@ -1,9 +1,12 @@
-import type { CamelCase, CamelCasedPropertiesDeep, Primitive } from 'type-fest';
-
-import type { Callable } from '../types.js';
+import type {
+  AnyFunction,
+  CamelCase,
+  CamelCasedPropertiesDeep,
+  Primitive,
+} from 'type-fest';
 
 type Constructor = abstract new (...args: never[]) => unknown;
-type FunctionLike = Callable | Constructor;
+type FunctionLike = AnyFunction | Constructor;
 type NonRecursive =
   | Primitive
   | void

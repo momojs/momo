@@ -17,9 +17,10 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { VariantProps } from 'cva';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 
 import { useControllableValue, usePresenceGate } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import type {
   ContentContainerProps,

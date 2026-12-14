@@ -6,7 +6,6 @@ import { Toggle as BaseToggle } from '@base-ui/react/toggle';
 import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { compact, eliminate } from '@momots/core';
 import type { VariantProps } from 'cva';
-import { motion } from 'motion/react';
 import { isString } from 'remeda';
 
 import { useControllableValue } from '../hooks/use-controllable-value.js';
@@ -15,6 +14,7 @@ import {
   useHighlightRegistrar,
   useHighlightTrigger,
 } from '../hooks/use-highlight.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import type { ControlOption } from '../shared/index.js';
 import { cva, cx } from '../tailwind/index.js';
@@ -99,8 +99,9 @@ const variants = {
 
 interface ToggleProps
   extends VariantProps<typeof variants.toggle>,
-    React.ComponentProps<typeof motion.button> {
+    Omit<React.ComponentProps<typeof motion.button>, 'style'> {
   value: string;
+  style?: React.CSSProperties | undefined;
   active?: boolean;
   icon?: React.ReactNode;
   children?: React.ReactNode;
@@ -139,6 +140,7 @@ function Toggle({
   return (
     <BaseToggle
       disabled={disabled}
+      style={style}
       value={value}
       render={
         <motion.button
@@ -154,7 +156,6 @@ function Toggle({
             variant === 'button' && { boxShadow: FOCUS_BOX_SHADOW },
           )}
           className={variants.toggle({ size, variant, className })}
-          style={style}
           onTap={onTap}
           {...rest}
           {...(reduced && { whileTap: undefined, transition })}
@@ -167,10 +168,7 @@ function Toggle({
             }}
             animate={
               variant === 'tabbar'
-                ? pose(
-                    { fontSize: active ? '1em' : '0em' },
-                    mode,
-                  )
+                ? pose({ fontSize: active ? '1em' : '0em' }, mode)
                 : undefined
             }
             transition={spatial}
@@ -186,11 +184,11 @@ function Toggle({
 
 export interface ToggleGroupProps<T extends string>
   extends VariantProps<typeof variants.group> {
-  value?: T;
-  defaultValue?: T;
-  className?: string;
-  options?: ControlOption<T>[];
-  onChange?: (value: T | undefined) => void;
+  value?: T | undefined;
+  defaultValue?: T | undefined;
+  className?: string | undefined;
+  options?: ControlOption<T>[] | undefined;
+  onChange?: ((value: T | undefined) => void) | undefined;
 }
 
 export function ToggleGroup<T extends string>(props: ToggleGroupProps<T>) {
@@ -274,7 +272,7 @@ export function ToggleGroup<T extends string>(props: ToggleGroupProps<T>) {
               ? 'bg-momo-bg-surface-raised'
               : 'bg-momo-bg-surface'
           }
-          highlightStyle={hoverLayer.style}
+          highlightStyle={hoverLayer.style ?? null}
         />
       )}
       <Highlight

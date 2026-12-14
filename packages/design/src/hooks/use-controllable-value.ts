@@ -25,11 +25,11 @@ export type SetValue<
 /** Options for a value that may be controlled by its caller. */
 export interface ControlOptions<Value, Args extends unknown[] = unknown[]> {
   /** Overrides the inferred mode when `undefined` is a controlled value. */
-  readonly controlled?: boolean;
-  readonly value?: Value;
+  readonly controlled?: boolean | undefined;
+  readonly value?: Value | undefined;
   /** Initial value; also the fallback if an implicitly controlled value vanishes. */
-  readonly defaultValue?: Value;
-  readonly onChange?: ChangeHandler<Value, Args>;
+  readonly defaultValue?: Value | undefined;
+  readonly onChange?: ChangeHandler<Value, Args> | undefined;
 }
 
 type Defined<Value> = Exclude<Value, undefined>;

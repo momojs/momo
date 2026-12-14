@@ -56,7 +56,7 @@ function mountFixture() {
   let options: {
     index: number;
     mounted: boolean;
-    expires?: number | null;
+    expires?: number | null | undefined;
   } = { index: 0, mounted: true, expires: 0 };
 
   function Counter({
@@ -66,7 +66,7 @@ function mountFixture() {
   }: {
     id: string;
     cell: Storagefy<number>;
-    expires?: number | null;
+    expires?: number | null | undefined;
   }) {
     const [value, setValue] = useStoragefy(cell, { expires });
     return (

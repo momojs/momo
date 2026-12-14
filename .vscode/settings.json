@@ -125,7 +125,6 @@
     ".env.prd": "console",
     ".env.keys": "console",
     ".env.local": "console",
-    ".env.stg.hk": "console",
-    ".env.zeabur-dev": "console"
+    ".env.stg.hk": "console"
   },
 }

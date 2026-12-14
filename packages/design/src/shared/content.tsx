@@ -22,22 +22,24 @@ export type ContentSlotProps<Props> = Omit<Props, 'children'>;
  * is concrete; ReactElement's nullable key cannot masquerade as a props object.
  */
 export type ContentSlotConfig<Props> =
-  | (ContentSlotProps<Props> & { key?: Key })
+  | (ContentSlotProps<Props> & { key?: Key | undefined })
   | (Props extends { render?: infer Render } ? NonNullable<Render> : never)
   | false;
 
 /** Undefined keeps the default node; false removes an optional node. */
 export interface ContentSlotsProps<Slots> {
-  slots?: {
-    [Name in keyof Slots]?: ContentSlotConfig<Slots[Name]>;
-  };
+  slots?:
+    | {
+        [Name in keyof Slots]?: ContentSlotConfig<Slots[Name]> | undefined;
+      }
+    | undefined;
 }
 
 type ResolvedContentSlots<Slots> = {
   [Name in keyof Slots]?: ContentSlotProps<Slots[Name]> | false;
 };
 
-type ContentNodeProps = { id?: string; render?: unknown };
+type ContentNodeProps = { id?: string | undefined; render?: unknown };
 
 /** A composable container for headers, bodies, and footers. */
 export interface ContentContainerProps extends useRender.ComponentProps<'div'> {

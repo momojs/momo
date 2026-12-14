@@ -143,11 +143,13 @@ export interface MotionUITheme {
 
 /** Recursive partial: any subtree of a theme may be omitted in a config. */
 export type DeepPartial<T> = {
-  [K in keyof T]?: T[K] extends readonly unknown[]
-    ? T[K]
-    : T[K] extends object
-      ? DeepPartial<T[K]>
-      : T[K];
+  [K in keyof T]?:
+    | (T[K] extends readonly unknown[]
+        ? T[K]
+        : T[K] extends object
+          ? DeepPartial<T[K]>
+          : T[K])
+    | undefined;
 };
 
 /** A partial theme config, as passed to `defineTheme`. */

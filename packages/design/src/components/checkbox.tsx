@@ -4,9 +4,9 @@ import type { CheckboxRootProps as BaseCheckboxRootProps } from '@base-ui/react/
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import type { VariantProps } from 'cva';
 import type { HTMLMotionProps, SVGMotionProps } from 'motion/react';
-import { motion } from 'motion/react';
 
 import { useControllableValue } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import { cva } from '../tailwind/index.js';
 
@@ -42,8 +42,8 @@ const variants = {
 interface IndicatorProps
   extends SVGMotionProps<SVGSVGElement>,
     VariantProps<typeof variants.indicator> {
-  isChecked?: boolean;
-  isIndeterminate?: boolean;
+  isChecked?: boolean | undefined;
+  isIndeterminate?: boolean | undefined;
 }
 
 function Indicator({

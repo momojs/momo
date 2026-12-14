@@ -7,9 +7,10 @@ import type { AccordionRootProps } from '@base-ui/react/accordion';
 import { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import { ChevronDownIcon, ChevronUpIcon } from '@hugeicons/core-free-icons';
 import { asArray } from '@momots/core';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 
 import { useControllableValue, usePresenceGate } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import type { ControlOption, ControlValue } from '../shared/index.js';
 import { cx } from '../tailwind/index.js';

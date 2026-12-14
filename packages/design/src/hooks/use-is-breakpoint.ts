@@ -5,7 +5,7 @@ export type BreakpointMode = 'min' | 'max';
 
 export interface UseIsBreakpointOptions {
   /** Server and hydration snapshot; also used without matchMedia. Default: false. */
-  serverMatches?: boolean;
+  serverMatches?: boolean | undefined;
 }
 
 /**

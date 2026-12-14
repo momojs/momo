@@ -60,39 +60,47 @@ export interface TooltipProps
     ContentSlotsProps<TooltipContentSlots>,
     Omit<
       TooltipRootProps,
-      'children' | 'defaultOpen' | 'onOpenChange' | 'open'
+      'children' | 'defaultOpen' | 'disabled' | 'onOpenChange' | 'open'
     >,
     Pick<
       TooltipPositionerProps,
       'side' | 'align' | 'sideOffset' | 'alignOffset'
     >,
-    Pick<TooltipTriggerProps, 'delay' | 'closeDelay' | 'closeOnClick'> {
-  open?: boolean;
-  defaultOpen?: boolean;
+    Pick<TooltipTriggerProps, 'closeOnClick'> {
+  open?: boolean | undefined;
+  defaultOpen?: boolean | undefined;
+  disabled?: TooltipRootProps['disabled'] | undefined;
+  delay?: TooltipTriggerProps['delay'] | undefined;
+  closeDelay?: TooltipTriggerProps['closeDelay'] | undefined;
   /** An element or `(props, state) => element`; forward props and ref in callbacks. */
-  trigger?: TooltipTriggerProps['render'];
+  trigger?: TooltipTriggerProps['render'] | undefined;
   /** Whether to show an arrow pointing toward the anchor. Defaults to false. */
-  showArrow?: boolean;
+  showArrow?: boolean | undefined;
   /** Adds classes to the popup surface. */
-  className?: string;
-  triggerClassName?: string;
-  positionerClassName?: string;
-  arrowClassName?: string;
-  triggerProps?: Omit<TooltipTriggerProps, 'children' | 'className' | 'render'>;
-  portalProps?: Omit<TooltipPortalProps, 'children' | 'keepMounted'>;
-  positionerProps?: Omit<
-    TooltipPositionerProps,
-    'children' | 'className' | 'hidden' | 'render'
-  >;
-  popupProps?: Omit<
-    TooltipPopupProps,
-    'children' | 'className' | 'hidden' | 'render'
-  >;
-  arrowProps?: Omit<TooltipArrowProps, 'children' | 'className'>;
+  className?: string | undefined;
+  triggerClassName?: string | undefined;
+  positionerClassName?: string | undefined;
+  arrowClassName?: string | undefined;
+  triggerProps?:
+    | Omit<TooltipTriggerProps, 'children' | 'className' | 'render'>
+    | undefined;
+  portalProps?:
+    | Omit<TooltipPortalProps, 'children' | 'keepMounted'>
+    | undefined;
+  positionerProps?:
+    | Omit<
+        TooltipPositionerProps,
+        'children' | 'className' | 'hidden' | 'render'
+      >
+    | undefined;
+  popupProps?:
+    | Omit<TooltipPopupProps, 'children' | 'className' | 'hidden' | 'render'>
+    | undefined;
+  arrowProps?: Omit<TooltipArrowProps, 'children' | 'className'> | undefined;
   /** Receives accepted open-state change requests. */
-  onChange?: (open: boolean) => void;
+  onChange?: ((open: boolean) => void) | undefined;
   /** Receives Base UI's full, cancelable open-state change details. */
-  onOpenChange?: TooltipRootProps['onOpenChange'];
+  onOpenChange?: TooltipRootProps['onOpenChange'] | undefined;
 }
 
 /**

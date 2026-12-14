@@ -1,5 +1,6 @@
 import type { Nil, Realizable } from '@momots/core';
 import { cardinality, eliminate, realize } from '@momots/core';
+import { optional } from '@momots/core/cast/optional';
 import { isString } from 'remeda';
 
 import { aborted } from '../error';
@@ -120,9 +121,8 @@ export function csrf(
     }
 
     if (!isSafeMethod(method)) {
-      const value = await realize(token, {
-        signal: eliminate(req.signal, null),
-      });
+      const signal = eliminate(req.signal, null);
+      const value = await realize(token, optional({ signal }));
       aborted(req.signal, 'throw');
       if (!isNonEmptyString(value)) {
         throw new CsrfTokenMissingError();

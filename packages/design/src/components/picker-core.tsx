@@ -16,21 +16,21 @@ import { cx } from '../tailwind/index.js';
 
 export interface PickerCoreProps<T extends WheelPickerValue>
   extends OmitOf<React.ComponentProps<typeof WheelPickerWrapper>, 'children'> {
-  'aria-label'?: string;
-  'aria-labelledby'?: string;
-  value?: T[];
-  columns?: ControlOption<T>[][];
-  disabled?: boolean;
-  infinite?: boolean | boolean[];
+  'aria-label'?: string | undefined;
+  'aria-labelledby'?: string | undefined;
+  value?: T[] | undefined;
+  columns?: ControlOption<T>[][] | undefined;
+  disabled?: boolean | undefined;
+  infinite?: boolean | boolean[] | undefined;
   /** Accessible names for each wheel column. */
-  columnAriaLabels?: readonly string[];
+  columnAriaLabels?: readonly string[] | undefined;
   /** Class names applied to every wheel column root. */
-  columnClassName?: string;
-  visibleCount?: WheelPickerProps<T>['visibleCount'];
-  dragSensitivity?: WheelPickerProps<T>['dragSensitivity'];
-  scrollSensitivity?: WheelPickerProps<T>['scrollSensitivity'];
-  optionItemHeight?: WheelPickerProps<T>['optionItemHeight'];
-  onChange?: (value: T[]) => void;
+  columnClassName?: string | undefined;
+  visibleCount?: WheelPickerProps<T>['visibleCount'] | undefined;
+  dragSensitivity?: WheelPickerProps<T>['dragSensitivity'] | undefined;
+  scrollSensitivity?: WheelPickerProps<T>['scrollSensitivity'] | undefined;
+  optionItemHeight?: WheelPickerProps<T>['optionItemHeight'] | undefined;
+  onChange?: ((value: T[]) => void) | undefined;
 }
 
 const toOptionText = <T extends WheelPickerValue>(
@@ -47,6 +47,19 @@ const toOptionText = <T extends WheelPickerValue>(
 const toColumnClassNames = (className: string | undefined) => {
   return className?.split(/\s+/).filter(Boolean) ?? [];
 };
+
+type ExactWheelPickerProps<T extends WheelPickerValue> = {
+  [Key in keyof WheelPickerProps<T>]: Record<never, never> extends Pick<
+    WheelPickerProps<T>,
+    Key
+  >
+    ? WheelPickerProps<T>[Key] | undefined
+    : WheelPickerProps<T>[Key];
+};
+
+const ExactWheelPicker = WheelPicker as <T extends WheelPickerValue>(
+  props: ExactWheelPickerProps<T>,
+) => ReturnType<typeof WheelPicker>;
 
 export function PickerCore<T extends WheelPickerValue>(
   props: PickerCoreProps<T>,
@@ -204,11 +217,11 @@ export function PickerCore<T extends WheelPickerValue>(
           )}
         >
           {columns.map((options, idx) => (
-            <WheelPicker
-              infinite={isArray(infinite) ? infinite[idx] : infinite}
+            <ExactWheelPicker
               key={idx.toString()}
               options={options}
               value={current?.[idx]}
+              infinite={isArray(infinite) ? infinite[idx] : infinite}
               visibleCount={visibleCount}
               dragSensitivity={dragSensitivity}
               scrollSensitivity={scrollSensitivity}

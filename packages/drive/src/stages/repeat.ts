@@ -1,4 +1,5 @@
 import { realize } from '@momots/core';
+import { optional } from '@momots/core/cast/optional';
 
 import { aborted } from '../error';
 import type {
@@ -48,7 +49,7 @@ export function repeat(options: DriveRepeatPolicy = {}): DriveStageSend {
         attempt += 1;
         const response = await fetch(ctx.api, ctx.req);
         ctx.res.raw = response;
-        ctx.res.body = undefined;
+        Object.assign(ctx.res, optional({ body: undefined }));
         ctx.decode(response);
         if (!eligible) break;
 

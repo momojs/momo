@@ -11,12 +11,12 @@ import {
 export type PickerDatePrecision = 'year' | 'month' | 'date';
 
 export interface PickerDateBounds {
-  max?: Date;
-  min?: Date;
+  max?: Date | undefined;
+  min?: Date | undefined;
 }
 
 export interface PickerDateOptions extends PickerDateBounds {
-  precision?: PickerDatePrecision;
+  precision?: PickerDatePrecision | undefined;
 }
 
 export interface PickerDateColumnOption {

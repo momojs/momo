@@ -228,10 +228,10 @@ describe('parser', () => {
 
     const events: Array<{
       loaded: number;
-      total?: number;
-      percentage?: number;
+      total: number | undefined;
+      percentage: number | undefined;
       done: boolean;
-      bytes?: number;
+      bytes: number | undefined;
       hasReader: boolean;
       sameContext: boolean;
     }> = [];
@@ -294,8 +294,8 @@ describe('parser', () => {
     ctx.res.raw = response;
     const events: Array<{
       loaded: number;
-      total?: number;
-      percentage?: number;
+      total: number | undefined;
+      percentage: number | undefined;
       done: boolean;
       hasTotal: boolean;
       hasPercentage: boolean;

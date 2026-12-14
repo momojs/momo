@@ -84,7 +84,7 @@ export function ToggleGroupPlayground() {
         </>
       }
     >
-      <ToggleGroup
+      <ToggleGroup<ToggleValue>
         size={size}
         value={value}
         variant={variant}

@@ -1116,10 +1116,10 @@ describe('Drive customization', () => {
     );
     const events: Array<{
       loaded: number;
-      total?: number;
-      percentage?: number;
+      total: number | undefined;
+      percentage: number | undefined;
       done: boolean;
-      size?: number;
+      size: number | undefined;
     }> = [];
     const receiver: DriveReceiver<unknown> = ({
       loaded,

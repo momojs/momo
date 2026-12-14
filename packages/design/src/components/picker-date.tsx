@@ -21,19 +21,19 @@ const columnAriaLabels = ['Year', 'Month', 'Day'];
 export interface PickerDateProps
   extends OmitOf<PickerCoreProps<number>, 'columns' | 'value' | 'onChange'> {
   /** Latest selectable date at the active precision. */
-  max?: Date;
+  max?: Date | undefined;
   /** Earliest selectable date at the active precision. */
-  min?: Date;
+  min?: Date | undefined;
   /** Controlled date. */
-  value?: Date;
+  value?: Date | undefined;
   /** Initial date when the component is uncontrolled. */
-  defaultDate?: Date;
+  defaultDate?: Date | undefined;
   /** Visible and emitted date precision. */
-  precision?: PickerDatePrecision;
+  precision?: PickerDatePrecision | undefined;
   /** Prevents pointer, wheel, and keyboard interaction. */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /** Receives a local date normalized to the active precision. */
-  onChange?: (value: Date) => void;
+  onChange?: ((value: Date) => void) | undefined;
 }
 
 export function PickerDate(props: PickerDateProps) {

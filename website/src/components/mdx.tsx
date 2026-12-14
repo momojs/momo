@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
@@ -30,7 +31,9 @@ function LocalizedCard({
   return (
     <defaultMdxComponents.Card
       {...props}
-      href={href ? localizeHref(href, locale) : href}
+      {...optional({
+        href: href ? localizeHref(href, locale) : href,
+      })}
     />
   );
 }

@@ -18,16 +18,16 @@ const slotRef = (node: HTMLElement | null) => {
   if (node) refMounts++;
 };
 interface Options {
-  open?: boolean;
-  disabled?: boolean;
-  cancel?: boolean;
-  delay?: number;
-  closeDelay?: number;
-  providerDelay?: number;
-  callback?: boolean;
-  slot?: 'object' | 'element' | 'callback' | 'hidden';
-  edge?: boolean;
-  reduced?: 'calm' | 'off';
+  open?: boolean | undefined;
+  disabled?: boolean | undefined;
+  cancel?: boolean | undefined;
+  delay?: number | undefined;
+  closeDelay?: number | undefined;
+  providerDelay?: number | undefined;
+  callback?: boolean | undefined;
+  slot?: 'object' | 'element' | 'callback' | 'hidden' | undefined;
+  edge?: boolean | undefined;
+  reduced?: 'calm' | 'off' | undefined;
 }
 let options: Options = {};
 

@@ -1,3 +1,4 @@
+import { optional } from '@momots/core/cast/optional';
 import { isURLSearchParams } from '@momots/host/guard/is-url-search-params';
 import {
   clone,
@@ -46,9 +47,9 @@ export class DriveContext<T = unknown> {
 
   public req: DriveRequest;
 
-  public data?: object;
+  public data: object | undefined;
 
-  public query?: URLSearchParams;
+  public query: URLSearchParams | undefined;
 
   private jsonDefined = false;
 
@@ -140,13 +141,14 @@ export class DriveContext<T = unknown> {
       req.body = encoded.body;
       encodedHeaders = encoded.headers;
     } else if (isNullish(req.body)) {
-      req.body = encodeData({
+      const body = encodeData({
         data,
         stringify,
       });
+      Object.assign(req, optional({ body }));
       encodedHeaders = encodeHeader({
         data,
-        body: req.body,
+        body,
       });
     }
     pipe(
@@ -174,8 +176,7 @@ export class DriveContext<T = unknown> {
         type,
         charset, //
       } = decodeHeader(response);
-      res.type = type;
-      res.charset = charset;
+      Object.assign(res, optional({ type, charset }));
     }
   };
 

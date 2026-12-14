@@ -1,5 +1,6 @@
 import type { Realizable } from '@momots/core';
 import { realize, TimeoutError } from '@momots/core';
+import { optional } from '@momots/core/cast/optional';
 import { isArray, isFunction, isObjectType } from 'remeda';
 
 import { DriveContext } from './context';
@@ -43,7 +44,11 @@ function over<T>(
   init?: DriveMethodInit<T>,
 ): DriveMethodOptions<T> {
   if (isObjectType(first)) return first;
-  return { api: first, data, ...init };
+  return {
+    api: first,
+    ...optional({ data }),
+    ...init,
+  };
 }
 
 function toParams(arg: DriveConstructorParams): DriveParams {
@@ -173,7 +178,9 @@ export class Drive implements DriveHttp {
   private receive: DriveStageReceive =
     ({ parse, receiver }) =>
     async (ctx, next) => {
-      if (ctx.res.raw) await parse(ctx.res.raw, ctx, { receiver });
+      if (ctx.res.raw) {
+        await parse(ctx.res.raw, ctx, optional({ receiver }));
+      }
       await next();
     };
 
@@ -258,10 +265,10 @@ export class Drive implements DriveHttp {
       receive, //
     } = stages ?? {};
 
+    const id = realize(stamp);
     const context = new DriveContext<T>(api, {
-      data,
       ...rest,
-      id: realize(stamp),
+      ...optional({ data, id }),
     });
 
     const parse = realize(parser ?? this.parser<T>);
@@ -277,10 +284,10 @@ export class Drive implements DriveHttp {
     const composed = compose<DriveContext<T>>([
       ...matched,
       ...(use ?? []),
-      (prepare ?? this.prepare)({ stringify, timeout }),
+      (prepare ?? this.prepare)(optional({ stringify, timeout })),
       (send ?? this.send)(),
       fetchedBoundary<T>(),
-      (receive ?? this.receive)({ parse, receiver }),
+      (receive ?? this.receive)(optional({ parse, receiver })),
     ]);
 
     try {

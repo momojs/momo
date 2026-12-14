@@ -30,21 +30,21 @@ export interface ToastActionOptions
 
 export interface ToastOptions<Data extends object = Record<string, unknown>>
   extends Pick<ContentProps, 'title' | 'description'> {
-  id?: string;
-  type?: ToastType;
-  priority?: ToastPriority;
-  timeout?: number;
-  actionProps?: ToastActionOptions;
-  data?: Data;
-  onClose?: (reason: ToastCloseReason) => void;
-  onRemove?: () => void;
+  id?: string | undefined;
+  type?: ToastType | undefined;
+  priority?: ToastPriority | undefined;
+  timeout?: number | undefined;
+  actionProps?: ToastActionOptions | undefined;
+  data?: Data | undefined;
+  onClose?: ((reason: ToastCloseReason) => void) | undefined;
+  onRemove?: (() => void) | undefined;
 }
 
 export interface ToastObject<Data extends object = Record<string, unknown>>
   extends Omit<ToastOptions<Data>, 'id'> {
   id: string;
   /** Increments whenever the same toast is updated, resetting its timer. */
-  updateKey?: number;
+  updateKey?: number | undefined;
 }
 
 export type ToastUpdateOptions<Data extends object = Record<string, unknown>> =

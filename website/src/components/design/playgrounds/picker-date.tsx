@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { Calendar03Icon } from '@hugeicons/core-free-icons';
+import { optional } from '@momots/core/cast/optional';
 
 import { PickerDate } from '../../../../../packages/design/src/components/picker-date';
 import {
@@ -123,8 +124,7 @@ export function PickerDatePlayground() {
         </div>
         <PickerDate
           value={value}
-          min={min}
-          max={max}
+          {...optional({ min, max })}
           precision={precision}
           disabled={disabled}
           infinite={infinite}

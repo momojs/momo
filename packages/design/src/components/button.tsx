@@ -2,8 +2,8 @@
 
 import type { VariantProps } from 'cva';
 import type { HTMLMotionProps } from 'motion/react';
-import { motion } from 'motion/react';
 
+import { motion } from '../motion/component.js';
 import { useFeel } from '../motion/index.js';
 import { cva, cx } from '../tailwind/index.js';
 

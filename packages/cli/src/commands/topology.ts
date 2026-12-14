@@ -37,7 +37,9 @@ export async function topologyCommand(argv: string[] = []): Promise<number> {
         'build 脚本中不能递归执行 momo topology；请在包内使用 momo build 或本地构建脚本。',
       );
     }
-    const plan = await planTopology({ filters: values.filter });
+    const plan = await planTopology(
+      values.filter === undefined ? {} : { filters: values.filter },
+    );
     console.log(`Workspace: ${plan.root}`);
     console.log(
       `构建顺序: ${plan.packages.map(({ name }) => name).join(' → ')}`,

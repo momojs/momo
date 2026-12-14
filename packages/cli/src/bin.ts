@@ -49,8 +49,10 @@ async function main(argv: string[]): Promise<number> {
       return topologyCommand(rest);
     case 'doctor':
       return doctorCommand(rest);
-    case 'build':
-      return buildCommand({ config: parseFlag(rest, '--config', '-c') });
+    case 'build': {
+      const config = parseFlag(rest, '--config', '-c');
+      return buildCommand(config === undefined ? {} : { config });
+    }
     default:
       console.error(`未知命令: ${command}\n`);
       console.log(HELP);

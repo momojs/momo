@@ -11,6 +11,7 @@ import {
   Moon02Icon,
   Sun03Icon,
 } from '@hugeicons/core-free-icons';
+import { optional } from '@momots/core/cast/optional';
 
 import { useSiteTranslations } from '@/lib/site-translations';
 
@@ -84,13 +85,14 @@ export function IconPlayground() {
         </div>
         <div className='flex flex-wrap items-center justify-center gap-momo-sm'>
           <Spinner
-            icon={
-              result === undefined
-                ? undefined
-                : result === 'success'
-                  ? CheckmarkCircle02Icon
-                  : AlertCircleIcon
-            }
+            {...optional({
+              icon:
+                result === undefined
+                  ? undefined
+                  : result === 'success'
+                    ? CheckmarkCircle02Icon
+                    : AlertCircleIcon,
+            })}
             morph={morph}
             strokeWidth={strokeWidth}
             width={size}

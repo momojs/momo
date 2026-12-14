@@ -3,8 +3,9 @@
 import type { ComponentProps } from 'react';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
-import { animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { animate, useMotionValue, useTransform } from 'motion/react';
 
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import { useIconPath } from '../shared/icon-path.js';
 import { swap } from '../shared/index.js';
@@ -17,9 +18,9 @@ import type { IconData } from './icon.js';
 
 export interface SpinnerProps extends ComponentProps<typeof motion.svg> {
   /** Omit to keep loading; provide a target to morph out of the current arc. */
-  icon?: IconData;
+  icon?: IconData | undefined;
   /** Disable shape transitions without changing the loading cycle. */
-  morph?: boolean;
+  morph?: boolean | undefined;
 }
 
 export function Spinner({

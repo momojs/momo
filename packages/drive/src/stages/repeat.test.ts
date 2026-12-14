@@ -94,7 +94,7 @@ describe('repeat send stage', () => {
 
   test('provides the encoded request snapshot to eligible', async () => {
     const fixture = respond();
-    const snapshots: Array<{ api: string; method?: string }> = [];
+    const snapshots: Array<{ api: string; method: string | undefined }> = [];
     const drive = new Drive({
       stages: {
         send: repeat({
@@ -131,9 +131,9 @@ describe('repeat send stage', () => {
       ),
     );
     const responses: Array<{
-      status?: number;
-      trace?: string | null;
-      rawStatus?: number;
+      status: number | undefined;
+      trace: string | null | undefined;
+      rawStatus: number | undefined;
     }> = [];
     const drive = new Drive({
       stages: {

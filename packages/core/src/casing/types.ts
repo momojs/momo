@@ -1,7 +1,7 @@
-import type { Callable } from '../types.js';
+import type { AnyFunction } from 'type-fest';
 
 type Constructor = abstract new (...args: never[]) => unknown;
-type FunctionLike = Callable | Constructor;
+type FunctionLike = AnyFunction | Constructor;
 
 /**
  * 将对象类型中的字符串键映射为大写形式。

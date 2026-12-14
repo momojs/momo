@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 
+import { optional } from '@momots/core/cast/optional';
+
 import { Button } from '../../../../../packages/design/src/components/button';
 import type {
   ToastPlacement,
@@ -79,20 +81,22 @@ function ToastDemo({
       description,
       type,
       priority,
-      timeout: persistent ? 0 : undefined,
+      ...optional({
+        timeout: persistent ? 0 : undefined,
+        actionProps: showAction
+          ? {
+              children: 'Undo',
+              onClick: () => {
+                toast.update(toastId, {
+                  type: 'success',
+                  title: 'Action undone',
+                  description: 'The previous change was restored.',
+                });
+              },
+            }
+          : undefined,
+      }),
       onRemove: () => clearLatest(toastId),
-      actionProps: showAction
-        ? {
-            children: 'Undo',
-            onClick: () => {
-              toast.update(toastId, {
-                type: 'success',
-                title: 'Action undone',
-                description: 'The previous change was restored.',
-              });
-            },
-          }
-        : undefined,
     });
     setLatestId(id);
   }
@@ -107,7 +111,7 @@ function ToastDemo({
         description: 'Motion keeps the compact stack moving as one system.',
         type: index === 5 ? type : 'default',
         priority,
-        timeout: persistent ? 0 : undefined,
+        ...optional({ timeout: persistent ? 0 : undefined }),
         onRemove: () => clearLatest(toastId),
       });
     }

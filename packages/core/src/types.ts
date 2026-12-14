@@ -1,3 +1,5 @@
+import type { AnyFunction } from 'type-fest';
+
 /**
  * 表示空值：`null` 或 `undefined`。
  */
@@ -73,7 +75,7 @@ export type Emptyish<T> =
   | (T extends undefined ? undefined : never)
   | (T extends object ? EmptyishObject<T> : never);
 
-type EmptyishObject<T extends object> = T extends Callable
+type EmptyishObject<T extends object> = T extends AnyFunction
   ? never
   :
       | (T extends { length: 0 } ? T : never)
@@ -117,11 +119,6 @@ export type NonFalseish<T> = Exclude<T, false | Emptyish<T>>;
 export type Stringifiable = {
   toString(): string;
 };
-
-/**
- * 可调用的函数类型。
- */
-export type Callable = (...args: never[]) => unknown;
 
 /**
  * 由外部提供的一次性计时能力，不依赖具体宿主的计时器或句柄类型。

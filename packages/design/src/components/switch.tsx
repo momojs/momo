@@ -6,9 +6,10 @@ import type { SwitchRootProps as BaseSwitchProps } from '@base-ui/react/switch';
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import type { VariantProps } from 'cva';
 import type { HTMLMotionProps } from 'motion/react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 
 import { useControllableValue } from '../hooks/index.js';
+import { motion } from '../motion/component.js';
 import { pose, useFeel } from '../motion/index.js';
 import { useSwap } from '../shared/motion.js';
 import { cva, toPixel } from '../tailwind/index.js';
