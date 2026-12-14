@@ -1,6 +1,6 @@
 {
   "name": "@momots/drive",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fetch API client with onion-style middleware for authentication, logging, and response handling.",
   "keywords": [
     "momo",
@@ -72,7 +72,7 @@
     "wildcard-match": "^5.1.4"
   },
   "peerDependencies": {
-    "@momots/core": ">=0.1.1-alpha.0 <0.2.0",
+    "@momots/core": ">=0.1.1-alpha.6 <0.2.0",
     "remeda": "^2.32.0"
   }
 }

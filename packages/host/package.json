@@ -1,6 +1,6 @@
 {
   "name": "@momots/host",
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.6",
   "description": "Web Platform utilities for storage, binary data, Fetch, CSS, and DOM APIs.",
   "keywords": [
     "momots",
@@ -86,7 +86,7 @@
     "@momots/cli": "workspace:*"
   },
   "peerDependencies": {
-    "@momots/core": ">=0.1.0-alpha.0 <0.2.0 || >=0.1.1-alpha.0 <0.2.0",
+    "@momots/core": ">=0.1.1-alpha.6 <0.2.0",
     "remeda": "^2.32.0",
     "type-fest": "6.0.3"
   }
