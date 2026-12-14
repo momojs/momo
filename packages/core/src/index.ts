@@ -2,6 +2,8 @@ export * from './as/array.js';
 export * from './ascend.js';
 export * from './cardinality.js';
 export * from './casing/index.js';
+export * from './cast/optional.js';
+export * from './cast/writable.js';
 export * from './compact.js';
 export * from './delivery-queue.js';
 export * from './destringify.js';
