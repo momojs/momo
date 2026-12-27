@@ -1,4 +1,4 @@
-import { hexidBy } from './hexid-by';
+import { hexidBy } from './hexid-by.js';
 
 /**
  * 使用 Web Crypto 生成指定长度的小写十六进制随机 ID。

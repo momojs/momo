@@ -1,5 +1,5 @@
-import { isArrayBuffer } from './is-array-buffer';
-import { isArrayBufferView } from './is-array-buffer-view';
+import { isArrayBuffer } from './is-array-buffer.js';
+import { isArrayBufferView } from './is-array-buffer-view.js';
 
 /**
  * 断言目标值是否为非共享的 BufferSource。

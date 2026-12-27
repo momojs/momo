@@ -1,6 +1,6 @@
 import { singleton } from '@momots/core';
 
-import { isStorage } from '../guard';
+import { isStorage } from '../guard/index.js';
 
 export type Notifies = Set<() => void>;
 

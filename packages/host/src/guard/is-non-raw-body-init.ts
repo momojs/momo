@@ -1,7 +1,7 @@
-import { isBlob } from './is-blob';
-import { isBufferSource } from './is-buffer-source';
-import { isFormData } from './is-form-data';
-import { isReadableStream } from './is-readable-stream';
+import { isBlob } from './is-blob.js';
+import { isBufferSource } from './is-buffer-source.js';
+import { isFormData } from './is-form-data.js';
+import { isReadableStream } from './is-readable-stream.js';
 
 /**
  * 断言目标值是否为非原始的BodyInit对象

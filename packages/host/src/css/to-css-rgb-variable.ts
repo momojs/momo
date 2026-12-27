@@ -1,6 +1,6 @@
-import { toCSSVariable } from './to-css-variable';
-import { toRGB } from './to-rgb';
-import type { RGBColor } from './types';
+import { toCSSVariable } from './to-css-variable.js';
+import { toRGB } from './to-rgb.js';
+import type { RGBColor } from './types.js';
 
 /**
  * 获取 CSS 变量值并转换为 RGB 颜色

@@ -1,6 +1,6 @@
-import { isAndroid } from './is-android';
-import { isMiniprogram } from './is-miniprogram';
-import { isWechat } from './is-wechat';
+import { isAndroid } from './is-android.js';
+import { isMiniprogram } from './is-miniprogram.js';
+import { isWechat } from './is-wechat.js';
 
 /**
  * 断言当前是否处于Android Web环境

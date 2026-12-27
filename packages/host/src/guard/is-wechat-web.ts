@@ -1,5 +1,5 @@
-import { isMiniprogram } from './is-miniprogram';
-import { isWechat } from './is-wechat';
+import { isMiniprogram } from './is-miniprogram.js';
+import { isWechat } from './is-wechat.js';
 
 /**
  * 断言当前是否处于微信浏览器环境

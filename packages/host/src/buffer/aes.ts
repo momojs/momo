@@ -1,8 +1,8 @@
 import type { Realizable } from '@momots/core';
 import { realize } from '@momots/core';
 
-import { bytesToHex } from './bytes-to-hex';
-import { hexToBytes } from './hex-to-bytes';
+import { bytesToHex } from './bytes-to-hex.js';
+import { hexToBytes } from './hex-to-bytes.js';
 
 /**
  * 使用 AES-GCM 将业务值编码为带版本、随机 IV 与密文的字符串，并执行反向解码。

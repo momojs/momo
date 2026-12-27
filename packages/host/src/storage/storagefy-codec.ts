@@ -2,8 +2,8 @@ import type { Realizable } from '@momots/core';
 import { realize } from '@momots/core';
 import type { Promisable } from 'type-fest';
 
-import { StoragefyModel } from './model';
-import { isQuotaExceededError } from './shared';
+import { StoragefyModel } from './model.js';
+import { isQuotaExceededError } from './shared.js';
 
 /**
  * 使用可同步或异步编解码器读写同步 `Storage`。

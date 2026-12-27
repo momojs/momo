@@ -2,7 +2,7 @@ import { isSafeInteger } from '@momots/core';
 import { isString } from 'remeda';
 import type { Promisable } from 'type-fest';
 
-import type { SequenceStorage } from '../storage/sequence';
+import type { SequenceStorage } from '../storage/sequence.js';
 
 interface RecordValue<T> {
   readonly id: string;

@@ -1,12 +1,11 @@
 import type { Realizable } from '@momots/core';
-import { realize } from '@momots/core';
-import { optional } from '@momots/core/cast/optional';
+import { optional, realize } from '@momots/core';
 import { isDefined } from 'remeda';
 
-import { memory } from './memory';
-import type { StorageRecord } from './shared';
-import { make, pack, unpack } from './shared';
-import { dispatch, subscribe } from './subscriber';
+import { memory } from './memory.js';
+import type { StorageRecord } from './shared.js';
+import { make, pack, unpack } from './shared.js';
+import { dispatch, subscribe } from './subscriber.js';
 
 type StorageEntry<T> = Readonly<{
   raw: string;

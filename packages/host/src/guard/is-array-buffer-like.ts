@@ -1,5 +1,5 @@
-import { isArrayBuffer } from './is-array-buffer';
-import { isSharedArrayBuffer } from './is-shared-array-buffer';
+import { isArrayBuffer } from './is-array-buffer.js';
+import { isSharedArrayBuffer } from './is-shared-array-buffer.js';
 
 /**
  * 断言目标值是否为 ArrayBuffer 或 SharedArrayBuffer，不包含视图。

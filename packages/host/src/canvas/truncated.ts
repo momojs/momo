@@ -1,8 +1,8 @@
 import { eliminate, isFinite, singleton } from '@momots/core';
 
-import { isSSR } from '../guard/is-ssr';
-import { ctx } from './context';
-import { toTextMetrics } from './core';
+import { isSSR } from '../guard/is-ssr.js';
+import { ctx } from './context.js';
+import { toTextMetrics } from './core.js';
 
 export type TruncatedParams = {
   /** 截断结果的最大宽度（像素）。默认不限制；NaN 也视为不限制。 */

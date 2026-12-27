@@ -2,9 +2,9 @@ import type { Realizable } from '@momots/core';
 import { cardinality, realize } from '@momots/core';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { StoragefyModel } from './model';
-import { isQuotaExceededError } from './shared';
-import { dispatch } from './subscriber';
+import { StoragefyModel } from './model.js';
+import { isQuotaExceededError } from './shared.js';
+import { dispatch } from './subscriber.js';
 
 const namespace = 'Storagefy' as const;
 

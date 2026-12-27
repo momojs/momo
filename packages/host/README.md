@@ -3,12 +3,12 @@
 `@momots/host` provides utilities for storage, binary data, Fetch, CSS, and DOM
 APIs.
 
-Current release: `0.1.0-beta.6` (`beta` tag).
+Version `0.1.0-beta.7` uses the `beta` tag.
 
 ## Install
 
 ```sh
-bun add @momots/host@beta @momots/core@beta remeda type-fest
+bun add @momots/host@beta @momots/core@alpha remeda@2 type-fest@6.0.3
 ```
 
 `@momots/core`, `remeda`, and `type-fest` are peer dependencies.

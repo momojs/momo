@@ -2,7 +2,7 @@ import type { Realizable } from '@momots/core';
 import { realize, Singleflight } from '@momots/core';
 import type { AnyAsyncFunction, Promisable } from 'type-fest';
 
-import type { MomoStorage } from './storage/momo';
+import type { MomoStorage } from './storage/momo.js';
 
 /** 缓存记录；`at` 是上次回源时间，`until` 是失效时刻（到达即失效，null 表示永不过期），均为毫秒时间戳 */
 export type MemoizeEntry<TRes> = {

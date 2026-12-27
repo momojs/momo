@@ -1,2 +1,2 @@
-export * from './to-curl';
-export * from './type';
+export * from './to-curl.js';
+export * from './type.js';

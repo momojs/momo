@@ -1,6 +1,6 @@
 import { singleton } from '@momots/core';
 
-import { isSSR } from '../guard/is-ssr';
+import { isSSR } from '../guard/is-ssr.js';
 
 export const ctx = singleton(
   Symbol.for('@momots/canvas-context'), //

@@ -1,6 +1,6 @@
-import { isIOS } from './is-ios';
-import { isMiniprogram } from './is-miniprogram';
-import { isWechat } from './is-wechat';
+import { isIOS } from './is-ios.js';
+import { isMiniprogram } from './is-miniprogram.js';
+import { isWechat } from './is-wechat.js';
 
 /**
  * 断言当前是否处于iOS环境

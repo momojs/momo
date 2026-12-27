@@ -1,12 +1,12 @@
 import { compact } from '@momots/core';
 import { isNullish, isString } from 'remeda';
 
-import { isBlob } from '../guard/is-blob';
-import { isBufferSource } from '../guard/is-buffer-source';
-import { isFormData } from '../guard/is-form-data';
-import { isURLSearchParams } from '../guard/is-url-search-params';
-import type { FetchMethod } from './type';
-import { methods } from './type';
+import { isBlob } from '../guard/is-blob.js';
+import { isBufferSource } from '../guard/is-buffer-source.js';
+import { isFormData } from '../guard/is-form-data.js';
+import { isURLSearchParams } from '../guard/is-url-search-params.js';
+import type { FetchMethod } from './type.js';
+import { methods } from './type.js';
 
 /**
  * 多行 curl 命令的换行分隔符：行尾 `\` 续行 + 两空格缩进，与 Chrome 一致。

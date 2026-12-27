@@ -2,8 +2,8 @@ import type { Realizable } from '@momots/core';
 import { realize } from '@momots/core';
 import { isString } from 'remeda';
 
-import { bytesToHex } from './bytes-to-hex';
-import { hexToBytes } from './hex-to-bytes';
+import { bytesToHex } from './bytes-to-hex.js';
+import { hexToBytes } from './hex-to-bytes.js';
 
 const AES_BLOCK_BYTES = 16;
 const AES_KEY_BYTES = new Set([16, 24, 32]);

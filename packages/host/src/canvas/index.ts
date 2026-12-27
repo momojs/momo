@@ -1,2 +1,2 @@
-export * from './core';
-export * from './truncated';
+export * from './core.js';
+export * from './truncated.js';

@@ -1,7 +1,7 @@
 import { isNumber, isString, merge, values } from 'remeda';
 
-import { isHexColorString } from '../guard/is-hex-color-string';
-import type { RGBColor } from './types';
+import { isHexColorString } from '../guard/is-hex-color-string.js';
+import type { RGBColor } from './types.js';
 
 type RGBPart = Pick<RGBColor, 'red' | 'green' | 'blue' | 'alpha'>;
 type RelativeChannel = 'red' | 'green' | 'blue' | 'alpha';

@@ -1,4 +1,4 @@
-import { isHexString } from '../guard';
+import { isHexString } from '../guard/index.js';
 
 /**
  * 将十六进制字符串解码为字节数组，可带 `0x` 前缀。

@@ -1,4 +1,4 @@
-import { blobToBytes } from './blob-to-bytes';
+import { blobToBytes } from './blob-to-bytes.js';
 
 /**
  * 将 Blob 编码为 base64 字符串（不含 `data:` 前缀）。
