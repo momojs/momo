@@ -395,6 +395,82 @@ createTrackPayload(true, true, "", 20); // => undefined
 `&&` returns its first falsy operand, which is not necessarily `false`. Default `eliminate` replaces only `false`,
 preserving `0`, empty strings, `null`, and `undefined`; pass an explicit `sentinel` to replace another value.
 
+## Deep cloning
+
+### clone
+
+Import from `@momots/core` or `@momots/core/clone`. Use it with data that has no cycles.
+
+```ts
+declare function clone<T>(input: T): T;
+```
+
+`clone` recursively copies own enumerable string-keyed properties of plain objects, array elements, map keys and values,
+and set members. It also copies dates, regular expressions, array buffers, data views, and typed arrays.
+Each occurrence of a supported object gets its own copy. Array holes become explicit `undefined` entries.
+
+Custom class instances, including subclasses of built-ins, keep their original references at every depth.
+`clone` skips their constructors and fields. Mutating a shared instance affects both the source and the copy.
+Functions and unsupported objects also retain their original references. `clone` checks prototypes in the
+current JavaScript realm, so an object from another realm with a different prototype keeps its original reference.
+
+```ts
+import { clone } from "@momots/core/clone";
+
+class User {
+  constructor(readonly id: number) {}
+}
+
+const source = { users: [new User(7)] };
+const copy = clone(source);
+copy.users === source.users; // false
+copy.users[0] === source.users[0]; // true
+```
+
+## Optional properties
+
+Import `optional` from `@momots/core` or `@momots/core/optional`. Update imports that used the former `cast` subpath.
+
+### optional
+
+`optional` makes a shallow copy of a plain object, omitting only top-level properties whose value is `undefined`.
+It copies own enumerable string and symbol keys, preserving `null`, `false`, `0`, and empty strings.
+Nested objects retain their original references, including any properties set to `undefined`.
+
+```ts
+function optional<T extends PlainObject>(value: T): Optional<T>;
+```
+
+| Parameter | Type | Description          |
+| --------- | ---- | -------------------- |
+| `value`   | `T`  | Plain object to copy |
+
+| Return        | Description                                                |
+| ------------- | ---------------------------------------------------------- |
+| `Optional<T>` | New object with top-level `undefined` properties omitted |
+
+The return type preserves `readonly`, removes keys typed as exactly `undefined`, and converts fields such as
+`href: string | undefined` to `href?: string`. With `exactOptionalPropertyTypes` enabled, checking
+`"href" in props` narrows `props.href` to `string` when the property exists.
+
+```ts
+import { optional } from "@momots/core/optional";
+
+const source: { href: string | undefined } = { href: undefined };
+const props: { href?: string } = optional(source);
+
+props === source; // => false
+"href" in source; // => true
+"href" in props; // => false
+
+const link = { href: "/docs", ...props };
+link.href; // => '/docs'
+```
+
+Object spread and `Object.assign` leave existing values intact for omitted keys. To clear an optional property
+on the target, use `delete target.href`. If an explicit `undefined` has a distinct meaning in your application,
+keep that field outside the call to `optional`.
+
 ## Error messages and summaries
 
 Subpath: `error`、`error/toErrorMessage`、`error/toErrorSummary`
@@ -2175,42 +2251,7 @@ cancel();
 
 ## Type assertions
 
-Subpath: `cast/*`
-
-These functions affect only TypeScript types and neither copy nor mutate input at runtime.
-
-### optional
-
-Treat fields typed as `T | undefined` as exact optional properties. `{ href: string | undefined }`
-becomes `{ href?: string }`, so it can be assigned to `{ href?: string }` when
-`exactOptionalPropertyTypes` is enabled. Runtime returns the same object and does not delete keys whose value is `undefined`.
-
-Do not wrap a whole object that has required fields whose types already include `undefined`, such as `title: ReactNode`.
-Those fields would also become optional. Prefer applying it only to fields that actually mean absence.
-
-Available only by subpath, not re-exported from the root.
-
-```ts
-const optional = <T>(value: T): UndefinedToOptional<T>;
-```
-
-| Parameter | Type | Description                                         |
-| --------- | ---- | --------------------------------------------------- |
-| `value`   | `T`  | Value to treat under exact optional property rules  |
-
-| Return                     | Description                                                              |
-| -------------------------- | ------------------------------------------------------------------------ |
-| `UndefinedToOptional<T>`   | The same value with `undefined` union fields rewritten as optional keys  |
-
-```ts
-import { optional } from "@momots/core/cast/optional";
-
-const source = { href: undefined as string | undefined };
-const props: { href?: string } = optional(source);
-
-props === source; // => true
-"href" in source; // => true
-```
+Subpath: `cast/writable`
 
 ### writable
 

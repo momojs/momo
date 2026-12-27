@@ -1,4 +1,4 @@
-import { isArray, isPlainObject } from 'remeda';
+import { isArray, isFunction, isPlainObject, isString } from 'remeda';
 
 export const defineEnumerableDataProperty = (
   target: object,
@@ -8,8 +8,8 @@ export const defineEnumerableDataProperty = (
   Object.defineProperty(target, key, {
     configurable: true,
     enumerable: true,
-    value,
     writable: true,
+    value,
   });
 };
 
@@ -23,14 +23,14 @@ export const mapStringKeys = (
   data: object,
   mapper: (key: string) => string,
 ) => {
-  if (typeof data === 'function' || isArray(data) || !isPlainObject(data)) {
+  if (isFunction(data) || isArray(data) || !isPlainObject(data)) {
     return data;
   }
 
   const result: Record<PropertyKey, unknown> = {};
 
   for (const key of Reflect.ownKeys(data)) {
-    const mappedKey = typeof key === 'string' ? mapper(key) : key;
+    const mappedKey = isString(key) ? mapper(key) : key;
     defineEnumerableDataProperty(result, mappedKey, Reflect.get(data, key));
   }
 

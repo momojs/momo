@@ -52,6 +52,8 @@ import { toCamelCasedProperties } from "@momots/core/casing";
 | Collection cardinality | `cardinality` | `cardinality` |
 | Key casing | `casing/*` | `toCamelCasedProperties`, `toSnakeCasedProperties`, … |
 | Value replacement | `eliminate` | `eliminate` |
+| Deep cloning | `clone` | `clone` |
+| Optional properties | `optional` | `optional` |
 | Error text | `error`, `error/*` | `toErrorMessage`, `toErrorSummary` |
 | Lazy evaluation | `realize` | `realize` |
 | String deserialization | `destringify` | `destringify` |
@@ -66,7 +68,7 @@ import { toCamelCasedProperties } from "@momots/core/casing";
 | Digit sums | `sumdig` | `sumdig` |
 | Property paths | `property-path` | `PropertyPath` |
 | Trees | `tree/*` | `unflat`, `flat`, `visit`, `prune`, … |
-| Type assertions | `cast/*` | `optional`, `writable` |
+| Type assertions | `cast/writable` | `writable` |
 | Utility types | `types` | `MaybeArray`, `Realizable`, `Updater`, … |
 
 Read the [guide](/docs/core/guide) for each API, or visit the [examples](/docs/core/examples) for ready-to-use snippets.

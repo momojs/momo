@@ -1,4 +1,4 @@
-import type { AnyFunction } from 'type-fest';
+import type { AnyFunction, IsEqual, Simplify } from 'type-fest';
 
 /**
  * 表示空值：`null` 或 `undefined`。
@@ -140,3 +140,36 @@ export interface Timer {
    */
   schedule(callback: () => void, milliseconds: number): () => void;
 }
+
+/**
+ * 将普通对象中可能为 `undefined` 的字段转为可选，并去掉值类型中的 `undefined`。
+ *
+ * 用于应对 `exactOptionalPropertyTypes: true`：该选项下 `{ href: string | undefined }`
+ * 与 `{ href?: string }` 不等价。前者要求字段必须存在且值可为 `undefined`；后者允许字段缺失，
+ * 但一旦存在则值必须是 `string`。因此 `"href" in props` 为真时，`props.href` 可收窄为 `string`。
+ *
+ * 仅可能为 `undefined` 的字段从结果中移除；`T | undefined` 变为可选的 `T`。
+ * 不含 `undefined` 的字段保持必填。`T` 不是 {@link PlainObject} 时结果为 `never`。
+ *
+ * @typeParam T 待转换的对象类型。
+ * @example
+ * type Props = Optional<{
+ *   href: string | undefined;
+ *   title: string;
+ *   unused: undefined;
+ * }>;
+ * // { href?: string; title: string }
+ */
+export type Optional<T> = T extends PlainObject
+  ? Simplify<
+      {
+        [K in keyof T as undefined extends T[K] ? never : K]: T[K];
+      } & {
+        [K in keyof T as undefined extends T[K]
+          ? IsEqual<T[K], undefined> extends true
+            ? never
+            : K
+          : never]?: Exclude<T[K], undefined>;
+      }
+    >
+  : never;

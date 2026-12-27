@@ -1,9 +1,9 @@
 import { isArray, isNumber, isString } from 'remeda';
 
-import { optional } from '../cast/optional.js';
 import { isFinite } from '../guard/isFinite.js';
 import { isNonEmptyString } from '../guard/isNonEmptyString.js';
 import { isSafeInteger } from '../guard/isSafeInteger.js';
+import { optional } from '../optional.js';
 import type { ErrorRelation } from './diagnostic.js';
 import { diagnostics, get, length } from './diagnostic.js';
 

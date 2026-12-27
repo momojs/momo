@@ -1,6 +1,6 @@
 {
   "name": "@momots/core",
-  "version": "0.1.1-alpha.7",
+  "version": "0.1.1-alpha.8",
   "description": "Functional utilities, type guards, and data transformations for TypeScript.",
   "keywords": [
     "momots",
@@ -73,6 +73,10 @@
       "types": "./dist/cast/*.d.ts",
       "import": "./dist/cast/*.js"
     },
+    "./clone": {
+      "types": "./dist/clone.d.ts",
+      "import": "./dist/clone.js"
+    },
     "./compact": {
       "types": "./dist/compact.d.ts",
       "import": "./dist/compact.js"
@@ -100,6 +104,10 @@
     "./error/toErrorSummary": {
       "types": "./dist/error/toErrorSummary.d.ts",
       "import": "./dist/error/toErrorSummary.js"
+    },
+    "./optional": {
+      "types": "./dist/optional.d.ts",
+      "import": "./dist/optional.js"
     },
     "./realize": {
       "types": "./dist/realize.d.ts",

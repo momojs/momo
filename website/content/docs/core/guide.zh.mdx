@@ -395,6 +395,80 @@ createTrackPayload(true, true, "", 20); // => undefined
 `&&` 会返回遇到的第一个假值，不一定是 `false`。`eliminate` 默认只替换 `false`，
 会保留 `0`、空字符串、`null` 和 `undefined`；要替换其他值，应显式传入 `sentinel`。
 
+## 深拷贝
+
+### clone
+
+从 `@momots/core` 或 `@momots/core/clone` 导入。适用于没有循环引用的数据。
+
+```ts
+declare function clone<T>(input: T): T;
+```
+
+`clone` 递归复制普通对象中以字符串为键的自有可枚举属性、数组元素、Map 的键和值以及 Set 成员。
+它也会复制 Date、RegExp、ArrayBuffer、DataView 和类型化数组。
+可复制的对象每次出现都会得到独立副本，数组空位会填为 `undefined`。
+
+无论嵌套多少层，`clone` 都会保留自定义类实例的原引用，包括内置类型的子类实例。
+它不会调用这些类的构造器，也不会遍历实例字段。修改共享实例会同时影响源数据和副本。
+函数和不支持的对象也保留原引用。`clone` 使用当前 JavaScript 执行环境（realm）的原型判断类型，
+因此来自其他 realm 且原型不同的对象也会保留原引用。
+
+```ts
+import { clone } from "@momots/core/clone";
+
+class User {
+  constructor(readonly id: number) {}
+}
+
+const source = { users: [new User(7)] };
+const copy = clone(source);
+copy.users === source.users; // false
+copy.users[0] === source.users[0]; // true
+```
+
+## 可选属性
+
+从 `@momots/core` 或 `@momots/core/optional` 导入。原先从 `cast` 子路径导入的代码需要更新导入路径。
+
+### optional
+
+`optional` 浅复制普通对象，只省略顶层值为 `undefined` 的属性。它遍历自身可枚举的字符串键和
+symbol 键，保留 `null`、`false`、`0` 和空字符串。嵌套对象保留原引用，内部的 `undefined` 属性也会保留。
+
+```ts
+function optional<T extends PlainObject>(value: T): Optional<T>;
+```
+
+| 参数    | 类型 | 说明             |
+| ------- | ---- | ---------------- |
+| `value` | `T`  | 要复制的普通对象 |
+
+| 返回          | 说明                                     |
+| ------------- | ---------------------------------------- |
+| `Optional<T>` | 省略顶层 `undefined` 属性后的新对象 |
+
+返回类型保留 `readonly`，移除类型恰好为 `undefined` 的键，并将 `href: string | undefined` 这样的字段
+转换为 `href?: string`。开启 `exactOptionalPropertyTypes` 后，若 `"href" in props` 为真，
+TypeScript 会将 `props.href` 收窄为 `string`。
+
+```ts
+import { optional } from "@momots/core/optional";
+
+const source: { href: string | undefined } = { href: undefined };
+const props: { href?: string } = optional(source);
+
+props === source; // => false
+"href" in source; // => true
+"href" in props; // => false
+
+const link = { href: "/docs", ...props };
+link.href; // => '/docs'
+```
+
+用对象展开或 `Object.assign` 合并时，省略的键不会覆盖已有值。若要清空目标对象的可选属性，请直接使用
+`delete target.href`。若业务上需要区分显式传入 `undefined` 和缺少属性，请将该字段放在 `optional` 调用之外。
+
 ## 错误消息与摘要
 
 子路径：`error`、`error/toErrorMessage`、`error/toErrorSummary`
@@ -2169,42 +2243,7 @@ cancel();
 
 ## 类型断言
 
-子路径：`cast/*`
-
-以下函数仅影响 TypeScript 类型，运行时不复制、不修改输入。
-
-### optional
-
-在 TypeScript 中把 `T | undefined` 字段视为 exact optional。`{ href: string | undefined }`
-会变成 `{ href?: string }`，因此可以赋给开启 `exactOptionalPropertyTypes` 后的
-`{ href?: string }`。运行时返回同一个对象，不会删除值为 `undefined` 的键。
-
-不要直接包住带有“本身包含 `undefined` 的必填字段”的整份对象，例如 `title: ReactNode`。
-这类字段也会被改成可选。优先只处理真正表示缺席的字段。
-
-仅可通过子路径导入，根入口不重新导出。
-
-```ts
-const optional = <T>(value: T): UndefinedToOptional<T>;
-```
-
-| 参数    | 类型 | 说明                               |
-| ------- | ---- | ---------------------------------- |
-| `value` | `T`  | 需要按 exact optional 规则看待的值 |
-
-| 返回                    | 说明                                           |
-| ----------------------- | ---------------------------------------------- |
-| `UndefinedToOptional<T>` | 类型上把 `undefined` 联合字段改为可选的同一个值 |
-
-```ts
-import { optional } from "@momots/core/cast/optional";
-
-const source = { href: undefined as string | undefined };
-const props: { href?: string } = optional(source);
-
-props === source; // => true
-"href" in source; // => true
-```
+子路径：`cast/writable`
 
 ### writable
 

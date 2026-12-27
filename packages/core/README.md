@@ -37,13 +37,14 @@ realize(nextName, "momo"); // "momo-next"
 import { ascend } from "@momots/core/ascend";
 import { asArray } from "@momots/core/as/array";
 import { cardinality } from "@momots/core/cardinality";
-import { optional } from "@momots/core/cast/optional";
 import { writable } from "@momots/core/cast/writable";
+import { clone } from "@momots/core/clone";
 import { DeliveryQueue } from "@momots/core/delivery-queue";
 import { destringify } from "@momots/core/destringify";
 import { toErrorMessage, toErrorSummary } from "@momots/core/error";
 import { hasOwn } from "@momots/core/guard/hasOwn";
 import { isSafeFinite } from "@momots/core/guard/isSafeFinite";
+import { optional } from "@momots/core/optional";
 import { PropertyPath } from "@momots/core/property-path";
 import { Singleflight } from "@momots/core/singleflight";
 import { timeout, TimeoutError } from "@momots/core/timeout";
@@ -51,6 +52,55 @@ import { toFinite } from "@momots/core/toFinite";
 import { unflat } from "@momots/core/tree/unflat";
 import { veil } from "@momots/core/veil";
 ```
+
+## Deep Cloning
+
+`clone<T>(input: T): T` recursively copies array elements, own enumerable
+string-keyed properties of plain objects, map keys and values, and set members.
+It also copies dates, regular expressions, array buffers, data views, and typed arrays.
+
+Custom class instances, including subclasses of built-ins, keep their original
+references at every depth. `clone` skips their constructors and fields.
+Functions and unsupported objects also retain their original references.
+
+```ts
+import { clone } from "@momots/core";
+
+class User {
+  constructor(readonly id: number) {}
+}
+
+const source = { items: [{ count: 1 }], owner: new User(7) };
+const copy = clone(source);
+copy.items[0].count++;
+source.items[0].count; // 1
+copy.owner === source.owner; // true
+```
+
+As in [klona's default mode](https://github.com/lukeed/klona#klona), repeated
+references to plain objects are copied separately and cycles are unsupported.
+
+## Optional Properties
+
+`optional` makes a shallow copy of a plain object, omitting only top-level
+properties whose value is `undefined`. This lets you merge options without
+overwriting defaults. Values such as `null`, `false`, `0`, and `""` are preserved.
+
+```ts
+import { optional } from "@momots/core";
+
+const source: { href: string | undefined } = { href: undefined };
+const props: { href?: string } = optional(source);
+
+"href" in source; // true
+"href" in props; // false
+const link = { href: "/docs", ...props };
+link.href; // "/docs"
+```
+
+If you used the former `cast` subpath, switch to `@momots/core/optional` or the
+root import. To clear an existing optional property, use `delete` on the target.
+Merging an omitted property leaves the existing value intact.
 
 ## Error Text
 
