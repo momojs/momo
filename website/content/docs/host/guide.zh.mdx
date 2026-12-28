@@ -1099,6 +1099,55 @@ await toCurl('https://api.example.com/users', {
 //   --data-raw '{"name":"Momo"}'
 ```
 
+## 查询参数
+
+子路径：`fetch`
+
+### toSearchParams
+
+将查询参数输入转换为独立的 `URLSearchParams`。Drive 的 `query` 通道只接受
+`URLSearchParams`；需要从对象或字符串构造时，使用这个辅助函数。具有明确属性的
+TypeScript interface 也可直接传入。
+
+```ts
+type SearchParamScalar = string | number | boolean | bigint | Date | null;
+type SearchParamValue = SearchParamScalar | readonly SearchParamScalar[] | undefined;
+type SearchParamsInput =
+  | string
+  | URLSearchParams
+  | Readonly<Record<string, SearchParamValue>>;
+
+function toSearchParams(data: SearchParamsInput): URLSearchParams;
+```
+
+| 输入类型 | 行为 |
+| --- | --- |
+| `URLSearchParams` | 复制一份；修改返回值不会影响输入 |
+| `string` | `new URLSearchParams(string)` |
+| 普通对象 | 按属性顺序添加参数；只读取自身可枚举的字符串键 |
+| 其他，包括顶层 `string[]` | 抛出 `TypeError` |
+
+普通对象指原型为当前 realm 的 `Object.prototype` 或 `null` 的对象。iframe、`node:vm`
+等其他 realm 创建的对象和 `URLSearchParams` 不被接受，会抛出 `TypeError`。
+
+普通对象的值遵循以下规则：字符串、布尔值、`bigint` 与有限数字转成字符串；
+`null` 变成 `"null"`；有效 `Date` 使用 ISO 字符串；`undefined` 和空数组省略；
+数组中的标量按原顺序生成重复键。嵌套对象、数组中的 `undefined`、无效 `Date`、
+`NaN` 和无穷值会抛出 `TypeError`。需要 JSON 或逗号格式时，请先显式序列化为字符串。
+
+```ts
+import { toSearchParams } from '@momots/host/fetch';
+
+toSearchParams('a=1&b=2').get('a'); // => "1"
+toSearchParams({
+  tags: ['momo', 'drive'],
+  page: 2,
+  unused: undefined,
+}).toString(); // => "tags=momo&tags=drive&page=2"
+
+toSearchParams({ filter: JSON.stringify({ tag: 'momo' }) });
+```
+
 ## 浏览器指纹
 
 根入口：`@momots/host`

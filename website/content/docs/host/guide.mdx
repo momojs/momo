@@ -1099,6 +1099,55 @@ await toCurl('https://api.example.com/users', {
 //   --data-raw '{"name":"Momo"}'
 ```
 
+## Query parameters
+
+Subpath: `fetch`
+
+### toSearchParams
+
+Convert query input into independent `URLSearchParams`. Drive's `query` channel accepts only
+`URLSearchParams`; use this helper to construct it from objects or strings. TypeScript interfaces with explicit
+properties can also be passed directly.
+
+```ts
+type SearchParamScalar = string | number | boolean | bigint | Date | null;
+type SearchParamValue = SearchParamScalar | readonly SearchParamScalar[] | undefined;
+type SearchParamsInput =
+  | string
+  | URLSearchParams
+  | Readonly<Record<string, SearchParamValue>>;
+
+function toSearchParams(data: SearchParamsInput): URLSearchParams;
+```
+
+| Input type | Behavior |
+| --- | --- |
+| `URLSearchParams` | Copy it; mutating the result does not affect input |
+| `string` | `new URLSearchParams(string)` |
+| Plain object | Add parameters in property order; read only own enumerable string keys |
+| Other inputs, including top-level `string[]` | Throw `TypeError` |
+
+A plain object has the current realm's `Object.prototype` or `null` as its prototype. Objects and `URLSearchParams`
+created in another realm, such as an iframe or `node:vm`, are not accepted and throw `TypeError`.
+
+Plain-object values follow these rules: strings, booleans, `bigint`, and finite numbers become strings;
+`null` becomes `"null"`; valid `Date` uses ISO format; omit `undefined` and empty arrays;
+scalar array entries generate duplicate keys in order. Nested objects, `undefined` array entries, invalid `Date`,
+`NaN`, and infinities throw `TypeError`. Serialize explicitly first for JSON or comma-separated formats.
+
+```ts
+import { toSearchParams } from '@momots/host/fetch';
+
+toSearchParams('a=1&b=2').get('a'); // => "1"
+toSearchParams({
+  tags: ['momo', 'drive'],
+  page: 2,
+  unused: undefined,
+}).toString(); // => "tags=momo&tags=drive&page=2"
+
+toSearchParams({ filter: JSON.stringify({ tag: 'momo' }) });
+```
+
 ## Browser fingerprints
 
 Root entry: `@momots/host`

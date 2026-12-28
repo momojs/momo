@@ -15,9 +15,10 @@ bun add @momots/host@beta @momots/core@alpha remeda@2 type-fest@6.0.3
 
 ## Beta migration
 
-`toSearchParams` and the `@momots/host/url` entry moved to `@momots/drive`.
-Import `toSearchParams` from `@momots/drive` when constructing Drive query
-parameters.
+Import `toSearchParams` from `@momots/host/fetch` or `@momots/host`. If you
+use it with Drive, update the import from `@momots/drive` to one of these
+entries. Passing a plain object or `URLSearchParams` from another realm,
+such as an iframe or `node:vm`, throws a `TypeError`.
 
 `Storagefy` now stores one `{ version, value, ttl, utime }` record at
 `Storagefy:<key>`. The previous `Storagefy:v/t/u/s:*` layout and
@@ -98,7 +99,7 @@ const fingerprint = await projection();
 import { AESCBCCodec, AESCodec, bytesToHex } from "@momots/host/buffer";
 import { measureText } from "@momots/host/canvas";
 import { toRGB } from "@momots/host/css/to-rgb";
-import { toCurl } from "@momots/host/fetch";
+import { toCurl, toSearchParams } from "@momots/host/fetch";
 import { projection } from "@momots/host/fingerprint";
 import { isCSSStyleRule } from "@momots/host/guard/is-css-style-rule";
 import { isMobile } from "@momots/host/guard/is-mobile";
