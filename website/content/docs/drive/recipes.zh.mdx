@@ -15,26 +15,24 @@ POST。从 `0.1.0-beta.1` 起，可从 `@momots/drive/recipes/csrf` 按需导入
 
 ### 接入
 
-在服务客户端上配置 `stages.send`：
+在服务客户端上配置 `transport`：
 
 ```ts
 import { Drive } from '@momots/drive';
 import { csrf } from '@momots/drive/recipes/csrf';
 
 export const api = new Drive({
-  stages: {
-    send: csrf({
-      origin: () => window.location.origin,
-      header: () => 'X-CSRF-Token',
-      token: () =>
-        document.querySelector<HTMLMetaElement>(
-          'meta[name="csrf-token"]',
-        )?.content,
-    }),
-  },
+  transport: csrf({
+    origin: () => window.location.origin,
+    header: () => 'X-CSRF-Token',
+    token: () =>
+      document.querySelector<HTMLMetaElement>(
+        'meta[name="csrf-token"]',
+      )?.content,
+  }),
 });
 
-// json 被 prepare 编码后，自动推断为 POST，也会附加 token。
+// json 被 Drive 编码后，自动推断为 POST，也会附加 token。
 await api.request({
   api: '/api/profile',
   json: { nickname: 'mango' },
@@ -51,31 +49,31 @@ import type { CsrfOptions } from '@momots/drive/recipes/csrf';
 import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 ```
 
-`csrf()` 的第二参数可以指定兼容 Fetch 的发送函数，省略时使用 `globalThis.fetch`：
+`csrf()` 是 transport 装饰器，第二参数是实际发送请求的内层 `DriveTransport`，省略时使用
+`sender()`：
 
 ```ts
 declare function csrf(
   options: CsrfOptions,
-  fetcher?: SendFetcher,
-): DriveStageSend;
+  transport?: DriveTransport,
+): DriveTransport;
 ```
 
 例如 Expo Native 应用可以显式使用 `expo/fetch`，同时传入绝对 URL：
 
 ```ts
 import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
 
 const origin = 'https://api.example.com';
 const api = new Drive({
-  stages: {
-    send: csrf(
-      {
-        origin,
-        token: () => readCsrfToken(),
-      },
-      expoFetch,
-    ),
-  },
+  transport: csrf(
+    {
+      origin,
+      token: () => readCsrfToken(),
+    },
+    sender(expoFetch),
+  ),
 });
 
 await api.post(`${origin}/api/profile`);
@@ -88,7 +86,7 @@ await api.post(`${origin}/api/profile`);
 | `origin` | `Realizable<string>` | 必填；字符串或无参同步函数，每次发送前求值一次 |
 | `header` | `Realizable<string>` | 默认 `X-CSRF-Token`；通过来源校验后，每次发送前求值一次 |
 | `token` | `({ signal }) => string \| null \| undefined \| Promise<string \| null \| undefined>` | 每次受保护请求重新调用，等待结果后才发送 |
-| 第二参数 `fetcher` | `SendFetcher` | 可选；实际发送请求，默认 `globalThis.fetch` |
+| 第二参数 `transport` | `DriveTransport` | 可选；校验通过后调用的内层 transport，默认 `sender()` |
 
 `Realizable<string>` 来自 `@momots/core`，表示 `string | (() => string)`。创建客户端时
 不会执行 resolver；后续请求可以读取应用更新后的配置。`origin` 与 `header` 的 resolver
@@ -109,19 +107,17 @@ fragment 或账号密码。比较按 URL 标准归一化后的协议、主机和
 
 ```ts
 const api = new Drive({
-  stages: {
-    send: csrf({
-      origin: () => window.location.origin,
-      header: 'X-CSRF-Token',
-      token: ({ signal }) =>
-        fetch('/api/csrf', { signal, credentials: 'same-origin' })
-          .then(async (response) => {
-            if (!response.ok) throw new Error('Could not load CSRF token');
-            const data = await response.json() as { token?: string };
-            return data.token;
-          }),
-    }),
-  },
+  transport: csrf({
+    origin: () => window.location.origin,
+    header: 'X-CSRF-Token',
+    token: ({ signal }) =>
+      fetch('/api/csrf', { signal: signal ?? null, credentials: 'same-origin' })
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Could not load CSRF token');
+          const data = await response.json() as { token?: string };
+          return data.token;
+        }),
+  }),
 });
 ```
 
@@ -142,12 +138,13 @@ Promise 拒绝时保留原始错误。
 | token 为 `null`、`undefined`、空字符串或纯空白 | 抛出 `CsrfTokenMissingError`，已有同名 header 也不能绕过 |
 | 受保护请求，或安全方法上已显式传入配置的 token header | 强制 `redirect: 'error'`，不会自动跟随重定向 |
 | 需要携带 token 但配置 `mode: 'no-cors'` | 发送前抛出 `TypeError` |
-| 自定义 prepare 没有确定 method | 发送前抛出 `TypeError` |
+| transport 执行时请求 method 缺失 | 发送前抛出 `TypeError`（`CSRF transport requires a resolved request method`）；Drive 的编码步骤总会确定 method，自定义 prepare 也不例外 |
 | 服务端返回 403 等状态 | 正常进入 Drive 的解析流程，由应用决定如何处理 |
 
-recipe 以发送时的 `context.api` 为准，能检查外层中间件改写后的目标；不使用创建
-Context 时缓存的 `url` 或 `path`。等待 token 前会固定这次请求的 URL、method 和
-headers，异步期间对原 Context 的改写不会改变本次发送目标。
+`csrf()` 根据发送时的 `context.api` 校验目标，因此外层中间件改写的地址也会接受检查。
+每次读取 `context.url` 和 `context.path` 时，Drive 都会根据当前的 `context.api` 重新计算。
+`csrf()` 在等待 token 前就确定了本次请求的 URL、方法和请求头。等待期间修改原 Context
+不会改变本次发送目标。
 
 携带 token 的请求禁止重定向，是为了让来源检查覆盖实际发送目标；不会改变其他
 不携带该 header 的安全方法请求的 redirect 设置。Fetch 的重定向规则见
@@ -159,10 +156,33 @@ headers，异步期间对原 Context 的改写不会改变本次发送目标。
 `credentials` 沿用请求配置；跨来源 cookie 请求所需的 credentials 与服务端 CORS
 配置由应用决定。
 
-`csrf()` 与 `repeat()` 都返回 `DriveStageSend`，当前只能选择一个 `stages.send`。
-传给 `csrf()` 的 fetcher 只负责这份 recipe 的发送，不会传递给 `repeat()`。单次请求重新
-指定 `stages.send` 会覆盖实例配置，也会替换掉这份 recipe。此版本不提供自动刷新 token
-或失败重试。
+`csrf()` 与 `repeat()` 都是 transport 装饰器，可以任意嵌套，嵌套顺序即执行顺序：
+
+```ts
+import { Drive, repeat, sender } from '@momots/drive';
+import { csrf } from '@momots/drive/recipes/csrf';
+
+const api = new Drive({
+  transport: repeat(
+    { eligible: (attempt, { res }) => res.status === 503 && attempt < 3 },
+    csrf({ origin, token: readCsrfToken }, sender(expoFetch)),
+  ),
+});
+```
+
+`repeat()` 在外层时，每轮都会重新校验目标，受保护的请求还会重新读取 token。
+`csrf()` 在外层时，只在首次发送前校验一次。`csrf()` 会将校验后的请求写回 `context.req`，
+内层 transport 对请求的修改会保留到解析阶段。
+
+`repeat()` 在外层时，`effect` 收到的是上一轮实际发送的请求。重试写请求时，新 token
+会覆盖同名请求头。若下一轮改用安全方法或更换 token 请求头名称，请在 `effect` 中删除旧请求头。
+
+**删除 token 请求头不会自动恢复重定向策略。** 如果下一轮不再携带 token，`context.req.redirect`
+仍为 `'error'`。需要恢复原策略时，请在 `effect` 中设回原值。若最初未指定该选项，
+可用 `delete context.req.redirect` 恢复默认行为。
+
+单次请求指定的 `transport` 会替换实例的 transport，包括这份 recipe。
+需要刷新 token 时，可在 `token` 回调或 `repeat()` 的 `effect` 中处理。
 
 服务端必须验证受保护请求的 token；客户端附加 header 本身不能代替服务端防护。
 优先接入后端框架已有的 CSRF 机制，参见

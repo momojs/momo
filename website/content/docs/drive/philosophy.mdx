@@ -60,7 +60,8 @@ Context.
 Domain functions therefore normally use shortcuts or `exec()`, returning only `res.body`. When status, headers,
 the raw response, or streams are needed, use `request()` for the full Context.
 
-Predicates and repeat's `eligible` and `delay` read snapshots, so their decisions cannot mutate the request itself.
+Predicates and repeat's `eligible` and `delay` read snapshots. Treat them as read-only because
+the snapshot and the original Context share references to class instances and streams.
 Use `effect` to modify the original Context for the next repeat attempt.
 
 ## Let the domain decide failure and replay
@@ -71,7 +72,7 @@ The same HTTP status may mean different things in REST, GraphQL, and asynchronou
 Drive also does not manage caching or UI loading state, or determine replay safety. `repeat` only sends again after obtaining a
 Response; callers decide when to stop, whether requests are idempotent, and how to reconstruct one-shot bodies.
 
-Define shared error or replay rules as middleware in the corresponding client; if only one endpoint needs a rule, keep it in that
+Define shared error rules as middleware and replay rules as the `transport` of the corresponding client; if only one endpoint needs a rule, keep it in that
 domain function.
 
 ## Designing the request layer

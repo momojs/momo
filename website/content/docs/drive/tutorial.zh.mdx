@@ -78,7 +78,8 @@ const created = await drive.post<User>(
 按 JSON 发送，`URLSearchParams` 进入 URL，受支持的原生 body 对象直接交给 Fetch。
 
 公共接口或复杂请求通常优先使用 `query`、`json`、`body`，因为读者不必根据值类型推断
-去向。字符串、`Date`、`Map` 或自定义 class 不应直接作为 `data`。同一请求也不要通过
+去向。字符串、`Date`、`Map` 或自定义 class 不应直接作为 `data`，不受支持的对象会在
+发送前以 `TypeError` 拒绝。同一请求也不要通过
 自动与显式字段重复声明一个通道；精确组合见 [API 参考 · 通道冲突](/docs/drive/guide#通道冲突)。
 
 ## 第四步：按需要选择返回入口

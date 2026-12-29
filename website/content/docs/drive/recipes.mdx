@@ -15,26 +15,24 @@ POST. Since `0.1.0-beta.1`, it is available from `@momots/drive/recipes/csrf`.
 
 ### Setup
 
-Configure `stages.send` on your service client:
+Configure `transport` on your service client:
 
 ```ts
 import { Drive } from '@momots/drive';
 import { csrf } from '@momots/drive/recipes/csrf';
 
 export const api = new Drive({
-  stages: {
-    send: csrf({
-      origin: () => window.location.origin,
-      header: () => 'X-CSRF-Token',
-      token: () =>
-        document.querySelector<HTMLMetaElement>(
-          'meta[name="csrf-token"]',
-        )?.content,
-    }),
-  },
+  transport: csrf({
+    origin: () => window.location.origin,
+    header: () => 'X-CSRF-Token',
+    token: () =>
+      document.querySelector<HTMLMetaElement>(
+        'meta[name="csrf-token"]',
+      )?.content,
+  }),
 });
 
-// prepare encodes json and infers POST, so the token is added too.
+// Drive encodes json and infers POST, so the token is added too.
 await api.request({
   api: '/api/profile',
   json: { nickname: 'mango' },
@@ -51,32 +49,31 @@ import type { CsrfOptions } from '@momots/drive/recipes/csrf';
 import { CsrfTokenMissingError } from '@momots/drive/recipes/csrf';
 ```
 
-The second argument to `csrf()` can provide a Fetch-compatible sender; when omitted, it uses
-`globalThis.fetch`:
+`csrf()` is a transport decorator. Its second argument is the inner `DriveTransport` that actually sends the
+request; when omitted, it uses `sender()`:
 
 ```ts
 declare function csrf(
   options: CsrfOptions,
-  fetcher?: SendFetcher,
-): DriveStageSend;
+  transport?: DriveTransport,
+): DriveTransport;
 ```
 
 For example, an Expo Native application can explicitly use `expo/fetch` with absolute URLs:
 
 ```ts
 import { fetch as expoFetch } from 'expo/fetch';
+import { Drive, sender } from '@momots/drive';
 
 const origin = 'https://api.example.com';
 const api = new Drive({
-  stages: {
-    send: csrf(
-      {
-        origin,
-        token: () => readCsrfToken(),
-      },
-      expoFetch,
-    ),
-  },
+  transport: csrf(
+    {
+      origin,
+      token: () => readCsrfToken(),
+    },
+    sender(expoFetch),
+  ),
 });
 
 await api.post(`${origin}/api/profile`);
@@ -89,7 +86,7 @@ await api.post(`${origin}/api/profile`);
 | `origin` | `Realizable<string>` | Required string or synchronous no-argument function, evaluated once before each send |
 | `header` | `Realizable<string>` | Defaults to `X-CSRF-Token`; evaluated once per send after origin validation |
 | `token` | `({ signal }) => string \| null \| undefined \| Promise<string \| null \| undefined>` | Called again for every protected request; sending waits for its result |
-| Second argument `fetcher` | `SendFetcher` | Optional request sender; defaults to `globalThis.fetch` |
+| Second argument `transport` | `DriveTransport` | Optional inner transport called after validation; defaults to `sender()` |
 
 `Realizable<string>` comes from `@momots/core` and means `string | (() => string)`. Resolvers are not run when creating
 the client, so later requests can read updated application configuration. Keep `origin` and `header` resolvers
@@ -110,19 +107,17 @@ absolute URLs. Use trusted application configuration for the origin, not a value
 
 ```ts
 const api = new Drive({
-  stages: {
-    send: csrf({
-      origin: () => window.location.origin,
-      header: 'X-CSRF-Token',
-      token: ({ signal }) =>
-        fetch('/api/csrf', { signal, credentials: 'same-origin' })
-          .then(async (response) => {
-            if (!response.ok) throw new Error('Could not load CSRF token');
-            const data = await response.json() as { token?: string };
-            return data.token;
-          }),
-    }),
-  },
+  transport: csrf({
+    origin: () => window.location.origin,
+    header: 'X-CSRF-Token',
+    token: ({ signal }) =>
+      fetch('/api/csrf', { signal: signal ?? null, credentials: 'same-origin' })
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Could not load CSRF token');
+          const data = await response.json() as { token?: string };
+          return data.token;
+        }),
+  }),
 });
 ```
 
@@ -143,12 +138,13 @@ Promise rejection preserves the original error.
 | Token is `null`, `undefined`, empty, or whitespace-only | Throw `CsrfTokenMissingError`; an existing matching header cannot bypass this |
 | Protected request, or safe method with the configured token header already set | Force `redirect: 'error'`; do not follow redirects automatically |
 | Token required with `mode: 'no-cors'` | Throw `TypeError` before sending |
-| Custom prepare did not determine the method | Throw `TypeError` before sending |
+| Request method is missing when the transport runs | Throw `TypeError` (`CSRF transport requires a resolved request method`) before sending; Drive's encoding always resolves the method, even with custom prepare |
 | Server returns a status such as 403 | Continue normal Drive parsing; application decides how to handle it |
 
-The recipe uses `context.api` at send time, so it checks destinations rewritten by outer middleware rather than the
-`url` or `path` cached when Context was created. The URL, method, and
-headers are fixed before awaiting the token; changes to the original Context during that wait do not alter this send's destination.
+`csrf()` validates the destination using `context.api` at send time, including any changes made by
+outer middleware. Drive computes `context.url` and `context.path` from the current `context.api` on
+each read. Before awaiting the token, `csrf()` captures the URL, method, and headers for this attempt.
+Changes to the original Context during that wait do not change the destination.
 
 Requests carrying tokens prohibit redirects so origin checks cover the actual destination. Safe requests without
 that header retain their redirect setting. See Fetch redirect rules in
@@ -160,10 +156,36 @@ Ordinary middleware, parsers, receivers, manual cancellation, and default timeou
 `credentials` follows request configuration; applications choose credentials and server CORS
 configuration for cross-origin cookie requests.
 
-`csrf()` and `repeat()` both return `DriveStageSend`; only one `stages.send` can currently be selected.
-The fetcher passed to `csrf()` sends only this recipe's request and is not forwarded to `repeat()`. Specifying
-`stages.send` on an individual request overrides the instance configuration and replaces this recipe. This
-version does not provide automatic token refresh or retries.
+`csrf()` and `repeat()` are both transport decorators and can be nested. Nesting order is execution order:
+
+```ts
+import { Drive, repeat, sender } from '@momots/drive';
+import { csrf } from '@momots/drive/recipes/csrf';
+
+const api = new Drive({
+  transport: repeat(
+    { eligible: (attempt, { res }) => res.status === 503 && attempt < 3 },
+    csrf({ origin, token: readCsrfToken }, sender(expoFetch)),
+  ),
+});
+```
+
+With `repeat()` on the outside, each attempt revalidates the destination and reads a fresh token
+for protected requests. With `csrf()` on the outside, validation runs only before the first attempt.
+`csrf()` writes the validated request back to `context.req`. Changes made by the inner transport
+remain visible to the parser.
+
+When `repeat()` wraps `csrf()`, `effect` receives the request sent on the previous attempt. Retrying
+a write replaces the token in the same header. If the next attempt uses a safe method or a different
+token header name, remove the old header in `effect`.
+
+**Removing the token header does not restore the redirect policy.** Even if the next attempt carries
+no token, `context.req.redirect` remains `'error'`. To restore the original policy, set it back in
+`effect`. If the request originally omitted this option, use `delete context.req.redirect` to restore
+the default behavior.
+
+A per-request `transport` replaces the instance transport, including this recipe. To refresh a token,
+use the `token` callback or the `effect` hook in `repeat()`.
 
 Servers must validate tokens on protected requests; adding a client header does not replace server-side protection.
 Prefer the backend framework's existing CSRF mechanism; see

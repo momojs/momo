@@ -91,11 +91,13 @@ Effect 等上层工具。
 bun add @momots/drive@alpha @momots/core@alpha remeda
 ```
 
-`@momots/core` 与 `remeda` 是 peer dependencies，需要由应用一并安装。
+Drive 的 peer 依赖是 `@momots/core` 和 `remeda`。上述 Core 版本还要求安装 `type-fest@6.0.3`。
 
 Drive 面向提供现代 Fetch 与 Stream API 的运行时，主要包括 Bun、现代浏览器和现代
-Node.js。Expo 原生应用的基础请求可以通过 `sender(expoFetch)` 使用 `expo/fetch`；若
-运行时缺少相应 Web API，应由应用提供兼容层。
+Node.js。Expo 原生应用的基础请求可以通过 `sender(expoFetch)` 使用 `expo/fetch`。
+
+**超时与主动取消**要求运行时提供 `AbortController`、`AbortSignal` 和 `AbortSignal.any()`，
+且 Fetch 实现必须支持 `signal`。如果运行时缺少其中任何一项，应用需在使用取消功能前补齐相应的兼容实现。
 
 Drive 不提供 `baseURL`，也不会自行解析相对地址。浏览器通常可以按当前 origin 发送
 `/api/...`；Bun、Node.js 与 Expo Native 通常需要绝对 URL。下方网站示例假设运行在
@@ -108,17 +110,13 @@ import { fetch as expoFetch } from 'expo/fetch';
 import { Drive, sender } from '@momots/drive';
 
 const origin = 'https://api.example.com';
-const drive = new Drive({
-  stages: {
-    send: sender(expoFetch),
-  },
-});
+const drive = new Drive({ transport: sender(expoFetch) });
 
 const profile = await drive.get(`${origin}/api/profile`);
 ```
 
-`sender()` 只替换普通发送阶段；`repeat()` 是另一个完整 send stage，当前仍使用运行时的
-全局 Fetch。
+`transport` 只替换请求的发送方式。`repeat()` 与 `csrf()` 是包裹内层 transport 的装饰器，
+同样可以经由 `expo/fetch` 发送，例如 `repeat(policy, sender(expoFetch))`。
 
 ### 创建客户端
 

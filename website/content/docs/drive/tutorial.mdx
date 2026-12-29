@@ -78,7 +78,7 @@ This has the same capabilities as `{ api, data, ...init }`: the second argument 
 become JSON, `URLSearchParams` goes into the URL, and supported native body objects pass through to Fetch.
 
 For public APIs or complex requests, prefer `query`, `json`, and `body` so readers need not infer destinations from value
-types. Strings, `Date`, `Map`, and custom classes should not be passed directly as `data`. Do not declare the same channel through both automatic and explicit
+types. Strings, `Date`, `Map`, and custom classes should not be passed directly as `data`; unsupported objects reject with `TypeError` before sending. Do not declare the same channel through both automatic and explicit
 fields; see [API reference · Channel conflicts](/docs/drive/guide#channel-conflicts) for exact combinations.
 
 ## Step 4: Choose the return entry point

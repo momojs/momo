@@ -56,12 +56,17 @@ requests.
 
 ## Build query parameters from an object
 
-`query` accepts only `URLSearchParams`. Use `toSearchParams` to construct it from a plain object:
+`query` accepts only `URLSearchParams`. Use [`toSearchParams`](/docs/host/guide#tosearchparams) from
+`@momots/host` to construct it from a plain object; Drive does not re-export it:
 
 ```ts
-import { toSearchParams } from "@momots/drive";
+import { toSearchParams } from "@momots/host/fetch";
 
-function buildListUrl(params: { page?: number; size?: number; q?: string }) {
+function buildListUrl(params: {
+  page?: number;
+  size?: number;
+  q?: string | undefined;
+}) {
   const qs = toSearchParams(params).toString();
   return qs ? `/api/list?${qs}` : "/api/list";
 }
@@ -72,7 +77,7 @@ buildListUrl({ page: 2, size: 20, q: undefined }); // => "/api/list?page=2&size=
 You can also pass it directly to Drive's `query` channel:
 
 ```ts
-import { toSearchParams } from "@momots/drive";
+import { toSearchParams } from "@momots/host/fetch";
 
 const users = await drive.get<User[]>({
   api: "/api/users",
@@ -147,32 +152,32 @@ async function download(url: string): Promise<Blob> {
 }
 ```
 
-Consuming `res.stream` drives reads. Without a valid `Content-Length`, `total` and
-`percentage` are absent. Streaming requests cannot use body-only shortcuts or `exec()`.
+Reading `res.stream` drives progress. Drive omits `total` and `percentage` when
+`Content-Length` is missing or invalid, when `Content-Encoding` indicates compression,
+or when the bytes read contradict the declared length.
+Use `loaded` for the bytes read and `done` to detect completion. Streaming requires `request()`.
 
 ## Add CSRF headers only to writes
 
-Use the [CSRF recipe](/docs/drive/recipes#csrf) to check origins and add tokens after prepare has finalized the method.
-Import its dedicated subpath and configure `stages.send`:
+Use the [CSRF recipe](/docs/drive/recipes#csrf) to check origins and add tokens after Drive has resolved the method.
+Import its dedicated subpath and configure `transport`:
 
 ```ts
 import { Drive } from "@momots/drive";
 import { csrf } from "@momots/drive/recipes/csrf";
 
 export const drive = new Drive({
-  stages: {
-    send: csrf({
-      origin: () => window.location.origin,
-      header: () => "X-CSRF-Token",
-      token: () => getCsrfToken(),
-    }),
-  },
+  transport: csrf({
+    origin: () => window.location.origin,
+    header: () => "X-CSRF-Token",
+    token: () => getCsrfToken(),
+  }),
 });
 ```
 
 `getCsrfToken()` is application-provided and may return a string or Promise. The recipe covers explicit methods
-and automatically inferred POST. An origin mismatch or missing token on a write fails before sending. It occupies
-`stages.send` and cannot currently be combined with `repeat`. The server must still validate the token.
+and automatically inferred POST. An origin mismatch or missing token on a write fails before sending. `csrf()` is a
+transport decorator: wrap it in `repeat()` to retry, e.g. `repeat(policy, csrf(options))`. The server must still validate the token.
 
 ## Custom RPC response parsing
 
@@ -188,7 +193,7 @@ type RpcResponse<T> = {
 const user = await drive.post<User>({
   api: "/api/rpc",
   json: { method: "user.detail", params: { id: "u1" } },
-  parser: () => async (response, context) => {
+  parser: async (response, context) => {
     const body = await response.json() as RpcResponse<User>;
     if (body.code !== 0) throw new Error(body.message ?? "RPC failed");
     context.res.body = body.data;
@@ -196,7 +201,7 @@ const user = await drive.post<User>({
 });
 ```
 
-`parser` is a factory returning a parsing function. That function writes `context.res.body`; errors it throws
+`parser` is the parsing function itself, not a factory. It writes `context.res.body`; errors it throws
 reject the Promise. Type assertions in this example do not validate structure at runtime; call your chosen schema tool
 here if envelope validation is needed.
 
@@ -255,15 +260,13 @@ After Fetch obtains a `503` response, a safe query can be sent again a limited n
 import { Drive, repeat } from "@momots/drive";
 
 export const reportDrive = new Drive({
-  stages: {
-    send: repeat({
-      eligible: (attempt, snapshot) =>
-        attempt < 3 &&
-        (snapshot.req.method ?? "").toUpperCase() === "GET" &&
-        snapshot.res.status === 503,
-      delay: (attempt) => attempt * 200,
-    }),
-  },
+  transport: repeat({
+    eligible: (attempt, snapshot) =>
+      attempt < 3 &&
+      (snapshot.req.method ?? "").toUpperCase() === "GET" &&
+      snapshot.res.status === 503,
+    delay: (attempt) => attempt * 200,
+  }),
 });
 ```
 
@@ -278,20 +281,19 @@ Separate the decision to continue from changes to the next request when refreshi
 import { Drive, repeat } from "@momots/drive";
 
 const authDrive = new Drive({
-  stages: {
-    send: repeat({
-      eligible: (attempt, snapshot) =>
-        attempt === 1 && snapshot.res.status === 401,
-      effect: async (_attempt, context) => {
-        const token = await refreshToken();
-        context.req.headers.set("Authorization", `Bearer ${token}`);
-      },
-    }),
-  },
+  transport: repeat({
+    eligible: (attempt, snapshot) =>
+      attempt === 1 && snapshot.res.status === 401,
+    effect: async (_attempt, context) => {
+      const token = await refreshToken();
+      context.req.headers.set("Authorization", `Bearer ${token}`);
+    },
+  }),
 });
 ```
 
 Errors from `eligible`, `effect`, or `delay` stop repeat. If the decision requires the response body,
-read and promptly consume a clone of `snapshot.res.raw`, never the original response.
+read and promptly consume a clone of `snapshot.res.raw`, for example `await snapshot.res.raw?.clone().json()`, never
+the original response.
 
 See the [API reference](/docs/drive/guide) for exact rules.

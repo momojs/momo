@@ -15,8 +15,13 @@ rules. For a few unrelated requests, native `fetch` is usually clearer.
 bun add @momots/drive@beta @momots/core@beta remeda
 ```
 
-`@momots/core` and `remeda` are peer dependencies. Drive bundles the small set
-of `@momots/host` helpers it uses internally.
+Drive requires `@momots/core` and `remeda` as peers. This version of Core also
+requires `type-fest@6.0.3`. Drive bundles the `@momots/host` helpers it uses.
+
+**Timeouts and manual cancellation** require `AbortController`, `AbortSignal`,
+and `AbortSignal.any()`. The Fetch implementation must honor `signal`. If the
+runtime lacks any of these APIs, the application must provide a polyfill
+before using cancellation.
 
 ## Quick start
 
@@ -50,19 +55,14 @@ Drive does not add a base URL. Relative URLs work only when the host Fetch has
 a base, usually in a browser page; Bun, Node.js, and Expo Native callers should
 normally use absolute URLs. `getToken()` above represents application code.
 
-Expo Native applications can explicitly select `expo/fetch` with a send stage:
+Expo Native applications can explicitly select `expo/fetch` with a transport:
 
 ```ts
 import { fetch as expoFetch } from 'expo/fetch';
 import { Drive, sender } from '@momots/drive';
 
-const drive = new Drive({
-  stages: { send: sender(expoFetch) },
-});
+const drive = new Drive({ transport: sender(expoFetch) });
 ```
-
-This replaces the ordinary send stage. `repeat` is a separate complete send
-stage and currently continues to use the runtime global Fetch.
 
 ## API model
 
@@ -86,7 +86,8 @@ Choose the return surface independently:
 | `request` | Status, headers, raw `Response`, or a stream is needed | `Promise<DriveFetchedContext<T>>` |
 
 `T` is a caller assertion and does not control runtime parsing. Use `void` for
-a known empty response and `T | undefined` when a body is optional.
+a known empty response and `T | undefined` when a body is optional. The default
+parser preserves JSON `null`. Use `T | null` when the API can return it.
 
 ## Important boundaries
 
@@ -95,22 +96,67 @@ a known empty response and `T | undefined` when a body is optional.
   resolves; `res.body` remains optional.
 - Drive generates `req.id` only when the instance configures a `stamp`
   generator; otherwise the initial request omits it.
-- Streaming uses `request()` because the caller must consume `res.stream`;
-  helpers and `exec()` do not accept `receiver`.
+- Use `request()` to consume `res.stream`. Helpers and `exec()` do not accept
+  `receiver`. While the stream is locked,
+  cancel through the active reader or the request's `AbortController`.
 - A custom `send` stage must provide `raw`, `status`, and `headers` before it
   calls `next()`, or before returning when it intentionally short-circuits.
-- `repeat` is an opt-in send stage for decisions made after a Response exists.
+- `repeat` is an opt-in transport decorator for decisions made after a Response exists.
   The application must provide a stopping rule and ensure the request is safe
   to replay.
+
+## Release notes for 0.1.2
+
+Breaking changes:
+
+- Sending moves to a `transport` option on `new Drive()` and per request,
+  defaulting to `sender()`. `repeat(policy, transport)` and
+  `csrf(options, transport)` are decorators over an inner transport and can be
+  nested; replace `stages: { send: x }` with `transport: x` and
+  `csrf(options, fetcher)` with `csrf(options, sender(fetcher))`.
+- The `@momots/drive/stages` and `@momots/drive/stages/repeat` subpaths are
+  renamed to `@momots/drive/transports` and `@momots/drive/transports/repeat`.
+- `parser` and `stringifier` take the function directly instead of a factory,
+  e.g. `parser: customParse` and `stringifier: (value) => ...`.
+- `toSearchParams` moves to `@momots/host/fetch`; Drive no longer exports it.
+- HTTP helpers and `exec()` reject with `TypeError` when the parser leaves the
+  body unread without setting `res.body`; use `request()` for such responses.
+- Matched middlewares run in registration order regardless of pattern
+  specificity.
+- Unsupported `data` objects such as `Date`, `Map`, or class instances reject
+  with `TypeError` instead of being dropped.
+- Request encoding is a fixed internal step after user middlewares and before
+  prepare; `DriveContext.encode()` is no longer public, and
+  `DriveStagePrepare` receives only `{ timeout }`.
+- `DriveAbortError` is exported from the root entry.
+
+`@momots/drive` and `@momots/drive/parser` no longer export `isRawTextBody`
+or `RawTextBodyType`. Custom parsers can use `response.headers.get('Content-Type')`
+to decide how to read the body.
+
+The default parser leaves unrecognized media types and event streams unread.
+Use `request()` to read `res.raw` directly. Missing `Content-Type` still
+defaults to text. Attachment detection now matches the disposition token
+case-insensitively and ignores filenames.
+
+Drive now uses Core's `clone()` for snapshots of arrays and plain objects in
+`data`, `json`, and `res.body`. Circular references are unsupported. Pass only
+the fields you need in an acyclic object, even if `toJSON()` or a custom
+stringifier can serialize the original value.
+
+`repeat({ eligible })` checks for cancellation after receiving the response,
+then takes a snapshot before calling `eligible`. If a cycle causes this step to
+throw, the server may already have applied the change. Check the outcome
+before retrying a write.
 
 ## Documentation
 
 The [CSRF recipe](https://github.com/momojs/momo/blob/main/website/content/docs/drive/recipes.mdx#csrf)
-provides an optional send stage for cookie-session APIs. Its `origin` and
-`header` options accept `Realizable<string>`, and its token getter may return a
-Promise. Import `csrf`, `CsrfTokenMissingError`, and the `CsrfOptions` type from
-`@momots/drive/recipes/csrf`. CSRF and `repeat` currently occupy the same `send`
-stage and cannot be configured together.
+provides an optional transport decorator for cookie-session APIs. Its `origin`
+and `header` options accept `Realizable<string>`, and its token getter may
+return a Promise. Import `csrf`, `CsrfTokenMissingError`, and the `CsrfOptions`
+type from `@momots/drive/recipes/csrf`. Compose it with `repeat`, e.g.
+`repeat(policy, csrf(options))`, so each retry re-reads the token.
 
 Read the [Drive documentation](https://github.com/momojs/momo/tree/main/website/content/docs/drive)
 for the design rationale, tutorial, task-focused examples, and exact API
