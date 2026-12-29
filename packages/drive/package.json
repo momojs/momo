@@ -1,6 +1,6 @@
 {
   "name": "@momots/drive",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Fetch API client with onion-style middleware for authentication, logging, and response handling.",
   "keywords": [
     "momo",
@@ -61,7 +61,8 @@
     "format": "biome format --write .",
     "typecheck:spec": "tsc --noEmit --project tsconfig.spec.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
-    "types": "tsc --project tsconfig.build.json"
+    "types": "tsc --project tsconfig.build.json",
+    "prepack": "bun run build && bun run test && bun run typecheck:spec"
   },
   "devDependencies": {
     "@momots/cli": "workspace:*",
