@@ -2,6 +2,7 @@ import { optional, TimeoutError } from '@momots/core';
 import { isArray, isObjectType } from 'remeda';
 
 import { DriveContext } from './context.js';
+import { isBodiless } from './guard/is-bodiless.js';
 import { isTimeout } from './guard/is-timeout.js';
 import { parser } from './parser.js';
 import { sender } from './transports/sender.js';
@@ -27,6 +28,7 @@ import type {
 } from './types.js';
 import { encode } from './utils/codec.js';
 import { compose } from './utils/compose.js';
+import { discard } from './utils/discard.js';
 import { filtering } from './utils/match.js';
 import { combined } from './utils/signal.js';
 
@@ -90,27 +92,40 @@ function encoding<T>(stringify: DriveDataStringify): DriveMiddleware<T> {
 
 function cancelUnreachableBody<T>(
   context: DriveContext<T>,
-  reason: unknown,
+  reason?: unknown,
 ): void {
-  const { stream } = context.res;
-  if (stream && !stream.locked) {
-    void stream.cancel(reason).catch(() => undefined);
-  }
+  const { stream, raw } = context.res;
+  discard(stream, reason);
+  discard(raw?.body, reason);
+}
 
-  const { raw } = context.res;
-  if (raw?.body && !raw.bodyUsed && !raw.body.locked) {
-    void raw.body.cancel(reason).catch(() => undefined);
+/**
+ * helper 只返回正文；正文以流或未读原始响应存在时，调用方需改用 request()。
+ * 部分 Fetch 实现不暴露 response.body，无正文响应按请求方法与状态判断。
+ */
+function unreachable<T>({
+  req,
+  res,
+}: DriveFetchedContext<T>): TypeError | undefined {
+  const { raw, body, stream } = res;
+  const unread =
+    body === undefined &&
+    raw.body !== null &&
+    !raw.bodyUsed &&
+    !isBodiless(raw, req.method);
+  if (stream) return new TypeError('Drive stream response requires request()');
+  if (unread) {
+    return new TypeError(
+      'Drive response body is unparsed; use request() to read res.raw',
+    );
   }
+  return undefined;
 }
 
 function extractBody<T>(context: DriveFetchedContext<T>): T {
-  if (context.res.stream) {
-    const error = new TypeError('Drive stream response requires request()');
-    cancelUnreachableBody(context, error);
-    throw error;
-  }
-
-  cancelUnreachableBody(context, undefined);
+  const reason = unreachable(context);
+  cancelUnreachableBody(context, reason);
+  if (reason) throw reason;
   return context.res.body as T;
 }
 
@@ -198,7 +213,7 @@ export class Drive implements DriveHttp {
       stamp,
       stages = {},
       middlewares = [],
-      parser: parse = parser(),
+      parser: parse = parser,
       transport = sender(),
       stringifier = JSON.stringify, //
     } = toParams(opts);

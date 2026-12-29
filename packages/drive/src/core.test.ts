@@ -697,15 +697,15 @@ describe('Drive response', () => {
     ).resolves.toEqual({ ok: true });
   });
 
-  test('body-only APIs cancel raw bodies that no parser consumes', async () => {
-    let cancellations = 0;
+  test('body-only APIs reject and cancel raw bodies that no parser consumes', async () => {
+    const cancellations: unknown[] = [];
     respond(
       () =>
         new Response(
           new ReadableStream<Uint8Array>(
             {
-              cancel() {
-                cancellations += 1;
+              cancel(reason) {
+                cancellations.push(reason);
               },
             },
             { highWaterMark: 0 },
@@ -714,16 +714,115 @@ describe('Drive response', () => {
         ),
     );
     const drive = new Drive();
+    const message =
+      'Drive response body is unparsed; use request() to read res.raw';
 
     await expect(
-      drive.get<void>({ api: 'https://api.test/binary' }),
-    ).resolves.toBeUndefined();
+      drive.get<Blob>({ api: 'https://api.test/binary' }),
+    ).rejects.toThrow(message);
     await expect(
-      drive.exec<void>({ api: 'https://api.test/binary' }),
-    ).resolves.toBeUndefined();
+      drive.exec<Blob>({ api: 'https://api.test/binary' }),
+    ).rejects.toThrow(message);
     await Promise.resolve();
 
-    expect(cancellations).toBe(2);
+    expect(cancellations).toHaveLength(2);
+    expect(cancellations[0]).toBeInstanceOf(TypeError);
+  });
+
+  test('body-only APIs resolve undefined for bodiless responses', async () => {
+    respond(() => Response.json({ ignored: true }));
+    const drive = new Drive();
+
+    await expect(drive.head('https://api.test/head')).resolves.toBeUndefined();
+
+    respond(() => new Response(null, { status: 204 }));
+    await expect(
+      drive.delete('https://api.test/item'),
+    ).resolves.toBeUndefined();
+  });
+
+  test('body-only APIs judge bodiless responses without response.body', async () => {
+    const bodyless = (status: number, type?: string) => {
+      const response = new Response(null, {
+        status,
+        ...(type ? { headers: { 'Content-Type': type } } : {}),
+      });
+      Object.defineProperty(response, 'body', { value: undefined });
+      return response;
+    };
+    const drive = new Drive({
+      transport: async ({ api }) =>
+        api.endsWith('/binary')
+          ? bodyless(200, 'application/octet-stream')
+          : bodyless(api.endsWith('/empty') ? 204 : 200),
+    });
+
+    await expect(drive.head('https://api.test/head')).resolves.toBeUndefined();
+    await expect(drive.get('https://api.test/empty')).resolves.toBeUndefined();
+    await expect(drive.get('https://api.test/binary')).rejects.toThrow(
+      'Drive response body is unparsed; use request() to read res.raw',
+    );
+  });
+
+  test('body-only APIs return a body set without reading the raw response', async () => {
+    respond(() => new Response('unread'));
+    const drive = new Drive({
+      stages: {
+        receive: () => async (ctx, next) => {
+          ctx.res.body = { custom: true } as never;
+          await next();
+        },
+      },
+    });
+
+    await expect(drive.get('https://api.test/custom')).resolves.toEqual({
+      custom: true,
+    });
+  });
+
+  test.each([
+    'get',
+    'request',
+    'reject',
+  ])('handles a partially read, unlocked body on %s', async (mode) => {
+    const failure = new Error('parser failed');
+    const cancellations: unknown[] = [];
+    const raw = new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(Uint8Array.of(1));
+          controller.enqueue(Uint8Array.of(2));
+          controller.close();
+        },
+        cancel(reason) {
+          cancellations.push(reason);
+        },
+      }),
+    );
+    respond(() => raw);
+    const drive = new Drive();
+    const api = 'https://api.test/partial';
+    const parser = async (response: Response) => {
+      const reader = response.body!.getReader();
+      await reader.read();
+      reader.releaseLock();
+      expect(response.bodyUsed).toBe(true);
+      if (mode === 'reject') throw failure;
+    };
+
+    if (mode === 'get') {
+      await drive.get({ api, parser });
+      expect(cancellations).toStrictEqual([undefined]);
+    } else if (mode === 'reject') {
+      await expect(drive.request({ api, parser })).rejects.toBe(failure);
+      expect(cancellations).toEqual([failure]);
+    } else {
+      const { res } = await drive.request({ api, parser });
+      expect(cancellations).toEqual([]);
+      const reader = res.raw.body!.getReader();
+      expect((await reader.read()).value).toEqual(Uint8Array.of(2));
+      reader.releaseLock();
+    }
   });
 
   test('request() preserves an unparsed raw body for the caller', async () => {
