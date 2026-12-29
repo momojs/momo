@@ -42,6 +42,42 @@ describe('compose', () => {
     );
   });
 
+  test('turns a synchronous middleware throw into a rejected next()', async () => {
+    const failure = new Error('boom');
+    let caught: unknown;
+    const middlewares: Middleware<object>[] = [
+      async (_, next) => {
+        const pending = next();
+        expect(pending).toBeInstanceOf(Promise);
+        await pending.catch((error: unknown) => {
+          caught = error;
+        });
+      },
+      () => {
+        throw failure;
+      },
+    ];
+
+    await compose(middlewares)({});
+
+    expect(caught).toBe(failure);
+  });
+
+  test('rejects instead of throwing when the first middleware throws synchronously', async () => {
+    const failure = new Error('boom');
+    const run = compose<object>([
+      () => {
+        throw failure;
+      },
+    ]);
+
+    let pending: Promise<void> | undefined;
+    expect(() => {
+      pending = run({});
+    }).not.toThrow();
+    await expect(pending).rejects.toBe(failure);
+  });
+
   test('runs final next when no middlewares are provided', async () => {
     const calls: string[] = [];
 

@@ -1,5 +1,5 @@
 import { optional, TimeoutError } from '@momots/core';
-import { isArray, isObjectType } from 'remeda';
+import { isArray, isObjectType, once } from 'remeda';
 
 import { DriveContext } from './context.js';
 import { isBodiless } from './guard/is-bodiless.js';
@@ -268,7 +268,7 @@ export class Drive implements DriveHttp {
     const matched = filtering(
       context.path,
       this.middlewares,
-      () => context.toSnap(),
+      once(() => context.toSnap()),
     );
 
     const composed = compose<DriveContext<T>>([

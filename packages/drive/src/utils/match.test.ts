@@ -27,7 +27,18 @@ describe('isMatch', () => {
 });
 
 describe('filtering', () => {
-  test('returns matching middlewares sorted by pattern specificity', async () => {
+  const snap = () => ({
+    api: 'https://api.test/api/users',
+    url: new URL('https://api.test/api/users'),
+    path: '/api/users',
+    data: undefined,
+    query: undefined,
+    json: undefined,
+    req: { id: '1', headers: new Headers() },
+    res: {},
+  });
+
+  test('keeps matching middlewares in registration order', async () => {
     const order: string[] = [];
     const track =
       (label: string): DriveMiddlewareEntry[1] =>
@@ -37,26 +48,34 @@ describe('filtering', () => {
       };
 
     const entries: DriveMiddlewareEntry[] = [
-      ['/api/**', track('broad')],
-      ['/api/users', track('narrow')],
       ['*', track('all')],
+      ['/api/**', track('broad')],
+      [() => true, track('predicate')],
+      ['/posts', track('miss')],
+      ['/api/users', track('narrow')],
     ];
 
-    const matched = filtering('/api/users', entries, () => ({
-      api: 'https://api.test/api/users',
-      url: new URL('https://api.test/api/users'),
-      path: '/api/users',
-      data: undefined,
-      query: undefined,
-      json: undefined,
-      req: { id: '1', headers: new Headers() },
-      res: {},
-    }));
+    const matched = filtering('/api/users', entries, snap);
 
     const { compose } = await import('./compose');
     await compose(matched)({} as never);
 
-    expect(order).toEqual(['narrow', 'broad', 'all']);
-    expect(matched).toHaveLength(3);
+    expect(order).toEqual(['all', 'broad', 'predicate', 'narrow']);
+  });
+
+  test('evaluates predicates against the snapshot provider', () => {
+    let calls = 0;
+    const provider = () => {
+      calls += 1;
+      return snap();
+    };
+    const entries: DriveMiddlewareEntry[] = [
+      [(s) => s.path === '/api/users', async () => undefined],
+      [(s) => s.path === '/other', async () => undefined],
+      ['*', async () => undefined],
+    ];
+
+    expect(filtering('/api/users', entries, provider)).toHaveLength(2);
+    expect(calls).toBe(2);
   });
 });

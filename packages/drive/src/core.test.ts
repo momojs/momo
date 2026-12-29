@@ -327,7 +327,7 @@ describe('Drive middlewares (interceptors)', () => {
     expect(hits).toEqual(['users']);
   });
 
-  test('runs more specific path patterns before broader ones', async () => {
+  test('runs matching middlewares in registration order', async () => {
     const hits: string[] = [];
     const track =
       (label: string): DriveMiddleware =>
@@ -337,12 +337,13 @@ describe('Drive middlewares (interceptors)', () => {
       };
 
     const drive = new Drive();
-    drive.use('/api/**', track('broad'));
     drive.use('/api/users', track('narrow'));
+    drive.use('*', track('all'));
+    drive.use('/api/**', track('broad'));
 
     await drive.get('https://api.test/api/users');
 
-    expect(hits).toEqual(['narrow', 'broad']);
+    expect(hits).toEqual(['narrow', 'all', 'broad']);
   });
 
   test('supports predicate patterns based on the context snapshot', async () => {
