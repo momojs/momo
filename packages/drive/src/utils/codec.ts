@@ -1,67 +1,19 @@
-import { cardinality } from '@momots/core';
-import { optional } from '@momots/core/cast/optional';
 import { isNonRawBodyInit } from '@momots/host/guard/is-non-raw-body-init';
 import { isURLSearchParams } from '@momots/host/guard/is-url-search-params';
-import mime from 'mime';
-import { isArray, isPlainObject, isString } from 'remeda';
+import { entries, forEach, isNullish, isString, pipe } from 'remeda';
 
-import type { DriveDataStringify } from '../types';
+import type { DriveContext } from '../context.js';
+import { isJsonData } from '../guard/is-json-data.js';
+import type { DriveDataStringify } from '../types.js';
 
-function isJsonMime(type: string): boolean {
-  const essence = type.trim().toLowerCase();
-  return essence === 'application/json' || essence.endsWith('+json');
-}
-
-function splitContentType(value: string): string[] {
-  const parts: string[] = [];
-  let start = 0;
-  let quoted = false;
-  let escaped = false;
-
-  for (let index = 0; index < value.length; index++) {
-    const char = value[index];
-    if (escaped) {
-      escaped = false;
-    } else if (quoted && char === '\\') {
-      escaped = true;
-    } else if (char === '"') {
-      quoted = !quoted;
-    } else if (char === ';' && !quoted) {
-      parts.push(value.slice(start, index));
-      start = index + 1;
-    }
-  }
-
-  parts.push(value.slice(start));
-  return parts;
-}
-
-function contentTypeCharset(parts: string[]): string | undefined {
-  for (const part of parts.slice(1)) {
-    const equals = part.indexOf('=');
-    if (
-      equals < 0 ||
-      part.slice(0, equals).trim().toLowerCase() !== 'charset'
-    ) {
-      continue;
-    }
-
-    const value = part.slice(equals + 1).trim();
-    if (value.startsWith('"')) {
-      if (value.length < 2 || !value.endsWith('"')) continue;
-      return value.slice(1, -1).replace(/\\(.)/g, '$1');
-    }
-    if (/^\S+$/.test(value)) return value;
-  }
-}
-
-function isJsonData(data: unknown): boolean {
-  return isArray(data) || isPlainObject(data);
-}
+type Encoded = {
+  body?: BodyInit;
+  headers?: Record<string, string>;
+};
 
 /**
  * 将查询参数合并到 URL，同时保留已有参数、重复 key 与 fragment。
- * 新参数排在已有参数之前，以兼容 `encodeApi` 的既有顺序。
+ * 新参数排在已有参数之前。
  */
 export function encodeQuery(api: string, query: URLSearchParams): string {
   const encoded = query.toString();
@@ -91,88 +43,71 @@ export function encodeJson(
   headers: Record<'Content-Type', string>;
 } {
   const body = stringify(json);
-  if (typeof body !== 'string') {
-    throw new TypeError('Drive json must serialize to a string');
+  if (isString(body)) {
+    return {
+      body,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    };
   }
-
-  return {
-    body,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  };
+  throw new TypeError('Drive json must serialize to a string');
 }
 
-/** 原样保留调用方已选择的原生 Fetch body。 */
-export function passthroughBody<T extends BodyInit>(body: T): T {
-  return body;
+/** 编码自动 `data` 通道中的请求体：数组与普通对象按 JSON 编码，原生 body 透传。 */
+export function encodeData(
+  data: object,
+  stringify: DriveDataStringify,
+): Encoded {
+  if (isJsonData(data)) return encodeJson(data, stringify);
+  if (isNonRawBodyInit(data)) return { body: data };
+  throw new TypeError(
+    'Drive data must be URLSearchParams, a non-string BodyInit, a plain object, or an array',
+  );
 }
 
-/** 编码自动 `data` 通道：原生 body 透传，数组与普通对象按 JSON 编码。 */
-export function encodeData({
-  data,
-  stringify,
-}: {
-  data?: unknown;
-  stringify: DriveDataStringify;
-}): BodyInit | undefined {
-  if (isNonRawBodyInit(data)) {
-    return passthroughBody(data);
+/**
+ * 按 query / data / json / body 通道编码请求：合并查询参数、写入请求体与默认请求头，
+ * 并在未指定方法时按是否有请求体推断 GET 或 POST。每个上下文只能编码一次。
+ */
+export function encode(
+  context: DriveContext,
+  stringify: DriveDataStringify,
+): void {
+  const { api, req, data, query, json } = context;
+  const search = isURLSearchParams(data) ? data : undefined;
+  const payload = isNullish(data) || search ? undefined : data;
+  const hasJson = json !== undefined;
+  const hasBody = !isNullish(req.body);
+
+  if (query && search) {
+    throw new TypeError(
+      'Drive request cannot combine query with URLSearchParams data',
+    );
   }
-  if (isJsonData(data)) {
-    return encodeJson(data, stringify).body;
+  if (hasJson && hasBody) {
+    throw new TypeError('Drive request cannot combine json with body');
   }
+  if (payload && (hasJson || hasBody)) {
+    throw new TypeError(
+      'Drive request cannot combine payload data with json or body',
+    );
+  }
+
+  const target = query ?? search;
+  const { body, headers = {} }: Encoded = hasJson
+    ? encodeJson(json, stringify)
+    : payload
+      ? encodeData(payload, stringify)
+      : {};
+
+  context.api = target ? encodeQuery(api, target) : api;
+  if (body !== undefined) req.body = body;
+  pipe(
+    entries(headers),
+    forEach(([key, value]) => {
+      if (!req.headers.has(key)) req.headers.set(key, value);
+    }),
+  );
+  req.method ??= isNullish(req.body) ? 'GET' : 'POST';
 }
-
-export const encodeApi = (
-  api: string,
-  data?: unknown, //
-) => {
-  if (isURLSearchParams(data)) {
-    return encodeQuery(api, data);
-  }
-  return api;
-};
-
-/** @deprecated 优先显式使用 `encodeJson` 或 `passthroughBody`。 */
-export const encodeBody = encodeData;
-
-export const encodeHeader = ({
-  data,
-  body,
-}: {
-  data?: unknown;
-  body?: BodyInit | null | undefined;
-}): Record<string, string> => {
-  if (isString(body) && isJsonData(data)) {
-    return encodeJson(data, () => body).headers;
-  }
-  return {};
-};
-
-export const decodeHeader = (response: Response) => {
-  const res: {
-    type?: string;
-    charset?: string;
-  } = {};
-  const { headers } = response;
-  const type = headers.get('Content-Type');
-  if (isString(type) && cardinality(type) > 0) {
-    const parts = splitContentType(type);
-    const essence = parts[0]?.trim() ?? '';
-    if (isJsonMime(essence)) {
-      res.type = 'json';
-    }
-
-    Object.assign(res, optional({ charset: contentTypeCharset(parts) }));
-    const extension = mime.getExtension(essence);
-    if (isString(extension) && !isString(res.type)) {
-      res.type = extension;
-    }
-  } else {
-    if (!isString(res.type)) {
-      res.type = 'txt';
-    }
-  }
-  return res;
-};

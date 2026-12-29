@@ -12,7 +12,7 @@ import type {
   DriveMiddlewareEntry,
   DriveReceiver,
   DriveRequest,
-  DriveStageSend,
+  DriveTransport,
   ExtraOptions,
 } from './types';
 
@@ -29,29 +29,20 @@ interface Captured {
 let calls: Captured[] = [];
 let handler: FetchHandler;
 
-/** 通过公开 send 扩展点提供内存响应，不修改运行时的全局 fetch。 */
-const unitSend: DriveStageSend = () => async (context, next) => {
+/** 通过公开 transport 扩展点提供内存响应，不修改运行时的全局 fetch。 */
+const unitTransport: DriveTransport = async (context) => {
   const init = {
     ...context.req,
     headers: new Headers(context.req.headers),
   };
   calls.push({ url: context.api, init });
-  const response = await handler(context.api, context.req);
-  context.res.raw = response;
-  context.decode(response);
-  await next();
+  return handler(context.api, context.req);
 };
 
 class Drive extends DriveCore {
   constructor(options: DriveConstructorParams = {}) {
     const params = Array.isArray(options) ? { middlewares: options } : options;
-    super({
-      ...params,
-      stages: {
-        send: unitSend,
-        ...params.stages,
-      },
-    });
+    super({ transport: unitTransport, ...params });
   }
 }
 
@@ -430,7 +421,7 @@ describe('Drive middlewares (interceptors)', () => {
     ]);
 
     await drive.get('https://api.test/users', undefined, {
-      stages: { send: unitSend },
+      transport: unitTransport,
     });
 
     expect(hits).toEqual(['global']);
@@ -450,7 +441,7 @@ describe('Drive middlewares (interceptors)', () => {
     entries.push(['*', track('external')]);
     drive.use('*', track('instance'));
     await drive.get('https://api.test/users', undefined, {
-      stages: { send: unitSend },
+      transport: unitTransport,
     });
 
     expect(entries).toHaveLength(2);
@@ -602,6 +593,55 @@ describe('Drive timeout', () => {
     expect(calls[0]?.init.signal?.reason).toBe(reason);
     await context.res.stream?.cancel();
   });
+
+  test('forwards late cancellation to both monitored and untouched raw bodies', async () => {
+    const api = 'https://api.test/file';
+    const timeout = 1000;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const reason = new Error('cancel download');
+    const drive = new Drive();
+    const options = { api, timeout, signal };
+    const monitored = await drive.request({
+      ...options,
+      receiver: () => undefined,
+    });
+    const raw = new Response(new Uint8Array([1]), {
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+    respond(() => raw);
+    const untouched = await drive.request(options);
+
+    expect(untouched.res.raw).toBe(raw);
+    expect(raw.body?.locked).toBe(false);
+    controller.abort(reason);
+    expect(monitored.req.signal?.reason).toBe(reason);
+    expect(untouched.req.signal?.reason).toBe(reason);
+    await monitored.res.stream?.cancel();
+    await raw.body?.cancel();
+  });
+
+  test('retains the first abort reason', async () => {
+    const api = 'https://api.test/file';
+    const timeout = 1000;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const drive = new Drive();
+    respond(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          if (signal?.aborted) reject(signal.reason);
+          else signal?.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+
+    await expect(drive.get({ api, timeout: 0, signal })).rejects.toBeInstanceOf(
+      TimeoutError,
+    );
+    const reason = new Error('already aborted');
+    controller.abort(reason);
+    await expect(drive.get({ api, timeout, signal })).rejects.toBe(reason);
+  });
 });
 
 describe('Drive response', () => {
@@ -726,7 +766,7 @@ describe('Drive response', () => {
       { highWaterMark: 0 },
     );
     const drive = new Drive({
-      parser: () => async (_response, context) => {
+      parser: async (_response, context) => {
         context.res.stream = stream;
       },
     });
@@ -768,7 +808,7 @@ describe('Drive customization', () => {
 
   test('uses a custom stringifier for the request body', async () => {
     const drive = new Drive({
-      stringifier: () => (value) => `custom:${JSON.stringify(value)}`,
+      stringifier: (value) => `custom:${JSON.stringify(value)}`,
     });
 
     await drive.post('https://api.test/users', { a: 1 });
@@ -784,22 +824,42 @@ describe('Drive customization', () => {
     expect(ctx.req.id).toBe('fixed-id');
   });
 
-  test('uses a custom prepare hook', async () => {
+  test('uses a custom prepare hook after the request is encoded', async () => {
     const drive = new Drive({
       stages: {
-        prepare:
-          ({ stringify }) =>
-          async (ctx, next) => {
-            ctx.req.headers.set('X-Custom', '1');
-            ctx.encode({ stringify });
-            await next();
-          },
+        prepare: (options) => async (ctx, next) => {
+          expect(Object.hasOwn(options, 'timeout')).toBe(false);
+          expect(ctx.req.body).toBe('{"a":1}');
+          expect(ctx.req.method).toBe('POST');
+          ctx.req.headers.set('X-Custom', '1');
+          await next();
+        },
       },
     });
 
-    await drive.get('https://api.test/users');
+    await drive.exec({ api: 'https://api.test/users', json: { a: 1 } });
 
     expect(calls[0]?.init.headers.get('X-Custom')).toBe('1');
+  });
+
+  test('rejects unsupported data before sending', async () => {
+    const drive = new Drive();
+
+    await expect(
+      drive.exec({ api: 'https://api.test/users', data: new Map() }),
+    ).rejects.toThrow(TypeError);
+    expect(calls).toHaveLength(0);
+  });
+
+  test('lets middlewares adjust payload channels before encoding', async () => {
+    const drive = new Drive().use('*', async (ctx, next) => {
+      ctx.json = { patched: true };
+      await next();
+    });
+
+    await drive.post('https://api.test/users');
+
+    expect(calls[0]?.init.body).toBe('{"patched":true}');
   });
 
   test('uses a custom send hook', async () => {
@@ -824,7 +884,8 @@ describe('Drive customization', () => {
 
     const drive = new Drive({
       stages: {
-        receive: () => async (ctx, next) => {
+        receive: (options) => async (ctx, next) => {
+          expect(Object.hasOwn(options, 'receiver')).toBe(false);
           ctx.res.body = { custom: true } as never;
           await next();
         },
@@ -836,11 +897,12 @@ describe('Drive customization', () => {
     expect(body).toEqual({ custom: true });
   });
 
-  test('uses a custom parser factory', async () => {
+  test('uses a custom parser', async () => {
     respond(() => new Response('raw'));
 
     const drive = new Drive({
-      parser: () => async (response, context) => {
+      parser: async (response, context, options) => {
+        expect(options).toStrictEqual({});
         context.res.status = response.status;
         context.res.headers = response.headers;
         context.res.body = { text: await response.text() } as never;
@@ -858,13 +920,10 @@ describe('Drive customization', () => {
     await drive.request({
       api: 'https://api.test/users',
       stages: {
-        prepare:
-          ({ stringify }) =>
-          async (ctx, next) => {
-            ctx.req.headers.set('X-Once', '1');
-            ctx.encode({ stringify });
-            await next();
-          },
+        prepare: () => async (ctx, next) => {
+          ctx.req.headers.set('X-Once', '1');
+          await next();
+        },
       },
     });
 
@@ -975,6 +1034,26 @@ describe('Drive customization', () => {
     expect(response.body?.locked).toBe(false);
   });
 
+  test('leaves the response type unset when a custom send skips decoding', async () => {
+    const raw = Response.json({ staged: true });
+    const drive = new Drive({
+      stages: {
+        send:
+          () =>
+          async ({ res }) => {
+            res.raw = raw;
+            res.status = raw.status;
+            res.headers = raw.headers;
+          },
+      },
+    });
+
+    const { res } = await drive.request({ api: 'https://api.test/raw' });
+
+    expect(Object.hasOwn(res, 'type')).toBe(false);
+    expect(await res.raw.json()).toEqual({ staged: true });
+  });
+
   test('lets the default parser decode a complete custom send response', async () => {
     const response = Response.json({ staged: true });
     const drive = new Drive({
@@ -1048,7 +1127,7 @@ describe('Drive customization', () => {
       return response;
     });
     const drive = new Drive({
-      parser: () => async () => {
+      parser: async () => {
         throw failure;
       },
     });
@@ -1082,9 +1161,8 @@ describe('Drive customization', () => {
     expect(body).toEqual({ custom: true });
   });
 
-  test('uses per-request parser factory', async () => {
+  test('uses a per-request parser', async () => {
     respond(() => new Response('once'));
-    let factoryCalls = 0;
     let parserCalls = 0;
 
     const drive = new Drive();
@@ -1092,19 +1170,48 @@ describe('Drive customization', () => {
       'https://api.test/raw',
       undefined,
       {
-        parser: () => {
-          factoryCalls += 1;
-          return async (response, context) => {
-            parserCalls += 1;
-            context.res.body = { text: await response.text() };
-          };
+        parser: async (response, context) => {
+          parserCalls += 1;
+          context.res.body = { text: await response.text() };
         },
       },
     );
 
     expect(body).toEqual({ text: 'once' });
-    expect(factoryCalls).toBe(1);
     expect(parserCalls).toBe(1);
+  });
+
+  test('prefers a per-request transport over the instance transport', async () => {
+    const drive = new Drive();
+    const body = await drive.get<{ source: string }>({
+      api: 'https://api.test/users',
+      transport: async () => Response.json({ source: 'request' }),
+    });
+
+    expect(body).toEqual({ source: 'request' });
+    expect(calls).toHaveLength(0);
+  });
+
+  test('passes the configured transport to a custom send stage', async () => {
+    let received: DriveTransport | undefined;
+    const drive = new Drive({
+      stages: {
+        send:
+          ({ transport }) =>
+          async (ctx, next) => {
+            received = transport;
+            const response = await transport(ctx);
+            ctx.res.raw = response;
+            ctx.decode(response);
+            await next();
+          },
+      },
+    });
+
+    await drive.get('https://api.test/users');
+
+    expect(received).toBe(unitTransport);
+    expect(calls).toHaveLength(1);
   });
 
   test('uses a per-request receiver as the callback itself', async () => {
@@ -1161,7 +1268,7 @@ describe('Drive customization', () => {
     type Body = { text: string };
 
     expectTypeOf<NonNullable<ExtraOptions<Body>['parser']>>().toEqualTypeOf<
-      () => DriveBodyParse<Body>
+      DriveBodyParse<Body>
     >();
     expectTypeOf<NonNullable<ExtraOptions<Body>['receiver']>>().toEqualTypeOf<
       DriveReceiver<Body>
@@ -1175,6 +1282,16 @@ describe('Drive customization', () => {
       json: { id: number };
       body: string;
     }>().not.toExtend<DriveMethodOptions<unknown>>();
+    expectTypeOf<{
+      api: string;
+      json: { id: number };
+      body: null;
+    }>().toExtend<DriveMethodOptions<unknown>>();
+    expectTypeOf<{
+      api: string;
+      json: undefined;
+      body: string;
+    }>().toExtend<DriveMethodOptions<unknown>>();
     expectTypeOf<{
       api: string;
       method: 'POST';

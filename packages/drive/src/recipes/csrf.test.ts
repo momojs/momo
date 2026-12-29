@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { Drive } from '../core';
+import { repeat } from '../transports/repeat';
+import { sender } from '../transports/sender';
 import type { DriveMiddleware, DriveRequest } from '../types';
 import type { CsrfOptions } from './csrf';
 import { CsrfTokenMissingError, csrf } from './csrf';
@@ -36,13 +38,11 @@ function respond(
 
 function client(fixture: Scenario, options: Partial<CsrfOptions> = {}): Drive {
   return new Drive({
-    stages: {
-      send: csrf({
-        origin: new URL(fixture.url).origin,
-        token: () => 'current-token',
-        ...options,
-      }),
-    },
+    transport: csrf({
+      origin: new URL(fixture.url).origin,
+      token: () => 'current-token',
+      ...options,
+    }),
   });
 }
 
@@ -74,7 +74,7 @@ afterAll(() => {
   scenarios.clear();
 });
 
-describe('CSRF send recipe', () => {
+describe('CSRF transport recipe', () => {
   test('sends through the supplied fetcher', async () => {
     const controller = new AbortController();
     Object.defineProperty(controller.signal, 'throwIfAborted', {
@@ -88,18 +88,16 @@ describe('CSRF send recipe', () => {
         }
       | undefined;
     const drive = new Drive({
-      stages: {
-        send: csrf(
-          {
-            origin: 'https://api.test',
-            token: () => 'current-token',
-          },
-          async (api, request) => {
-            captured = { api, request };
-            return Response.json({ ok: true });
-          },
-        ),
-      },
+      transport: csrf(
+        {
+          origin: 'https://api.test',
+          token: () => 'current-token',
+        },
+        sender(async (api, request) => {
+          captured = { api, request };
+          return Response.json({ ok: true });
+        }),
+      ),
     });
 
     const context = await drive.request<{ ok: boolean }>({
@@ -119,18 +117,16 @@ describe('CSRF send recipe', () => {
     let calls = 0;
     controller.abort(reason);
     const drive = new Drive({
-      stages: {
-        send: csrf(
-          {
-            origin: 'https://api.test',
-            token: () => 'current-token',
-          },
-          async () => {
-            calls += 1;
-            return Response.json({ ok: true });
-          },
-        ),
-      },
+      transport: csrf(
+        {
+          origin: 'https://api.test',
+          token: () => 'current-token',
+        },
+        sender(async () => {
+          calls += 1;
+          return Response.json({ ok: true });
+        }),
+      ),
     });
 
     await expect(
@@ -145,7 +141,13 @@ describe('CSRF send recipe', () => {
 
   test('protects inferred POST and preserves the normal response pipeline', async () => {
     const fixture = respond();
-    const context = await client(fixture).request<{ ok: boolean }>({
+    const drive = client(fixture, {
+      token: (options) => {
+        expect(Object.hasOwn(options, 'signal')).toBe(false);
+        return 'current-token';
+      },
+    });
+    const context = await drive.request<{ ok: boolean }>({
       api: fixture.url,
       json: { nickname: 'mango' },
       headers: { 'X-CSRF-Token': 'stale-token', 'X-Trace': 'trace' },
@@ -435,16 +437,89 @@ describe('CSRF send recipe', () => {
     expect(destination.calls).toHaveLength(0);
   });
 
-  test('requires custom prepare to resolve the method', async () => {
+  test('resolves the method even with a custom prepare', async () => {
+    const fixture = respond();
+    await client(fixture).request({
+      api: fixture.url,
+      json: {},
+      stages: { prepare: () => async (_context, next) => next() },
+    });
+
+    expect(fixture.calls[0]?.method).toBe('POST');
+    expect(fixture.calls[0]?.headers.get('X-CSRF-Token')).toBe('current-token');
+  });
+
+  test('rejects a request whose method was removed before sending', async () => {
     const fixture = respond();
     await expect(
       client(fixture).request({
         api: fixture.url,
         json: {},
-        stages: { prepare: () => async (_context, next) => next() },
+        stages: {
+          prepare: () => async (context, next) => {
+            delete context.req.method;
+            await next();
+          },
+        },
       }),
-    ).rejects.toThrow('requires a method resolved by prepare');
+    ).rejects.toThrow('CSRF transport requires a resolved request method');
     expect(fixture.calls).toHaveLength(0);
+  });
+
+  test('composes with repeat and re-reads the token for every attempt', async () => {
+    const fixture = respond();
+    let reads = 0;
+    const drive = new Drive({
+      transport: repeat(
+        { eligible: (attempt) => attempt < 2 },
+        csrf({
+          origin: new URL(fixture.url).origin,
+          token: () => `token-${++reads}`,
+        }),
+      ),
+    });
+
+    await drive.post({ api: fixture.url, json: { id: 1 } });
+
+    expect(
+      fixture.calls.map(({ headers }) => headers.get('X-CSRF-Token')),
+    ).toEqual(['token-1', 'token-2']);
+    expect(fixture.calls.map(({ body }) => body)).toEqual([
+      '{"id":1}',
+      '{"id":1}',
+    ]);
+  });
+
+  test('keeps request changes made by an inner repeat for the final parse', async () => {
+    const methods: (string | undefined)[] = [];
+    const drive = new Drive({
+      transport: csrf(
+        { origin: 'https://api.test', token: () => 'current-token' },
+        repeat(
+          {
+            eligible: (_attempt, { res }) => res.status === 503,
+            effect: (_attempt, context) => {
+              context.req.method = 'GET';
+            },
+          },
+          sender(async (_api, { method }) => {
+            methods.push(method);
+            return method === 'HEAD'
+              ? new Response(null, { status: 503 })
+              : Response.json({ ok: true });
+          }),
+        ),
+      ),
+    });
+
+    const context = await drive.request<{ ok: boolean }>({
+      api: 'https://api.test/profile',
+      method: 'HEAD',
+    });
+
+    expect(methods).toEqual(['HEAD', 'GET']);
+    expect(context.req.method).toBe('GET');
+    expect(context.res.body).toEqual({ ok: true });
   });
 
   test('passes signal to the token getter and stops after cancellation', async () => {

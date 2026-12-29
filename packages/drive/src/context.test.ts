@@ -25,110 +25,13 @@ describe('DriveContext', () => {
     );
   });
 
-  test('encodes explicit query parameters without creating a body', () => {
-    const ctx = new DriveContext('/api/users?active=1#details', {
-      query: new URLSearchParams({ page: '2' }),
-    });
+  test('derives url and path from the current api', () => {
+    const ctx = new DriveContext('/api/users');
 
-    ctx.encode();
+    ctx.api = 'https://api.test/accounts?page=2';
 
-    expect(ctx.api).toBe('/api/users?page=2&active=1#details');
-    expect(ctx.req.body).toBeUndefined();
-    expect(ctx.req.method).toBe('GET');
-    expect(ctx.req.headers.has('Content-Type')).toBe(false);
-  });
-
-  test('encodes explicit json with its content type', () => {
-    const json = { profile: { name: 'Ada' } };
-    const ctx = new DriveContext('/api/users', { json });
-
-    ctx.encode();
-
-    expect(ctx.req.body).toBe(JSON.stringify(json));
-    expect(ctx.req.method).toBe('POST');
-    expect(ctx.req.headers.get('Content-Type')).toBe('application/json');
-  });
-
-  test('rejects explicit json that does not serialize to a string', () => {
-    for (const json of [undefined, () => undefined, Symbol('value')]) {
-      const ctx = new DriveContext('/api/users', { json });
-
-      expect(() => ctx.encode()).toThrow(
-        'Drive json must serialize to a string',
-      );
-    }
-  });
-
-  test('passes an explicit native body through unchanged', () => {
-    const body = new Blob(['file']);
-    const ctx = new DriveContext('/api/files', { body });
-
-    ctx.encode();
-
-    expect(ctx.req.body).toBe(body);
-    expect(ctx.req.method).toBe('POST');
-    expect(ctx.req.headers.has('Content-Type')).toBe(false);
-  });
-
-  test('rejects automatic query data combined with explicit query', () => {
-    const ctx = new DriveContext('/api/users', {
-      data: new URLSearchParams({ automatic: '1' }),
-      query: new URLSearchParams({ page: '2' }),
-    });
-
-    expect(() => ctx.encode()).toThrow(
-      'Drive request cannot combine query with URLSearchParams data',
-    );
-  });
-
-  test('rejects automatic payload data combined with explicit json', () => {
-    const ctx = new DriveContext('/api/users', {
-      data: { automatic: true },
-      json: { current: true },
-    });
-
-    expect(() => ctx.encode()).toThrow(
-      'Drive request cannot combine payload data with json or body',
-    );
-  });
-
-  test('rejects automatic payload data combined with explicit body', () => {
-    const ctx = new DriveContext('/api/users', {
-      body: new Blob(['current']),
-      data: { automatic: true },
-    });
-
-    expect(() => ctx.encode()).toThrow(
-      'Drive request cannot combine payload data with json or body',
-    );
-  });
-
-  test('rejects explicit json combined with explicit body', () => {
-    const ctx = new DriveContext('/api/users', {
-      body: new Blob(['file']),
-      json: { current: true },
-    });
-
-    expect(() => ctx.encode()).toThrow(
-      'Drive request cannot combine json with body',
-    );
-  });
-
-  test('allows automatic data alongside a different explicit channel', () => {
-    const dataJson = new DriveContext('/api/users', {
-      data: { automatic: true },
-      query: new URLSearchParams({ page: '2' }),
-    }).encode();
-    const body = new Blob(['file']);
-    const dataQuery = new DriveContext('/api/files', {
-      data: new URLSearchParams({ folder: 'docs' }),
-      body,
-    }).encode();
-
-    expect(dataJson.api).toBe('/api/users?page=2');
-    expect(dataJson.req.body).toBe('{"automatic":true}');
-    expect(dataQuery.api).toBe('/api/files?folder=docs');
-    expect(dataQuery.req.body).toBe(body);
+    expect(ctx.url?.href).toBe('https://api.test/accounts?page=2');
+    expect(ctx.path).toBe('/accounts');
   });
 
   test('returns a cloned object snapshot', () => {
@@ -170,21 +73,66 @@ describe('DriveContext', () => {
     expect(snapshotJson.roles).toEqual(['admin']);
   });
 
-  test('clones response headers and plain bodies without cloning raw', () => {
-    const raw = Response.json({ ok: true });
+  test('clones response headers and plain bodies', () => {
     const headers = new Headers({ 'X-Trace': '1' });
     const body = { profile: { name: 'Ada' } };
     const ctx = new DriveContext<typeof body>('https://api.test/users');
-    ctx.res = { raw, headers, body };
+    ctx.res = { headers, body };
 
     const snapshot = ctx.toSnap();
 
     snapshot.res.headers?.set('X-Trace', '2');
     snapshot.res.body!.profile.name = 'Grace';
 
-    expect(snapshot.res.raw).toBe(raw);
     expect(ctx.res.headers?.get('X-Trace')).toBe('1');
     expect(ctx.res.body?.profile.name).toBe('Ada');
+  });
+
+  test('keeps the raw response by reference without touching its body', () => {
+    const raw = Response.json({ ok: true });
+    const ctx = new DriveContext('https://api.test/users');
+    ctx.res.raw = raw;
+
+    expect(ctx.toSnap().res.raw).toBe(raw);
+    expect(raw.bodyUsed).toBe(false);
+  });
+
+  test('isolates snapshot data and response bodies while keeping nested instances', () => {
+    class User {
+      constructor(readonly id: number) {
+        if (id === undefined) throw new TypeError('User requires an id');
+      }
+    }
+
+    const user = new User(7);
+    const website = new URL('https://momo.dev/');
+    const data = [{ user, website }];
+    const body = { profile: { user, website } };
+    const ctx = new DriveContext<typeof body>('/api/users', { data });
+    ctx.res.body = body;
+
+    const snapshot = ctx.toSnap();
+    const copied = snapshot.data as typeof data;
+    expect(copied[0]).not.toBe(data[0]);
+    expect(copied[0].user).toBe(user);
+    expect(copied[0].website).toBe(website);
+    expect(snapshot.res.body?.profile).not.toBe(body.profile);
+    expect(snapshot.res.body?.profile.user).toBe(user);
+    expect(snapshot.res.body?.profile.website).toBe(website);
+  });
+
+  test('copies nested maps but keeps a top-level map by reference', () => {
+    const users = new Map([[1, { name: 'Ada' }]]);
+    const body = { users };
+    const ctx = new DriveContext<typeof body>('/api/users', { data: users });
+    ctx.res.body = body;
+
+    const { data, res } = ctx.toSnap();
+
+    expect(data).toBe(users);
+    expect(res.body?.users).not.toBe(users);
+    expect(res.body?.users.get(1)).toEqual({ name: 'Ada' });
+    expect(res.body?.users.get(1)).not.toBe(users.get(1));
   });
 
   test('preserves consumed responses in snapshots', async () => {
@@ -197,6 +145,53 @@ describe('DriveContext', () => {
 
     expect(snapshot.res.raw).toBe(raw);
     expect(snapshot.res.raw?.bodyUsed).toBe(true);
+  });
+
+  test('copies response arrays and leaves missing body fields absent', () => {
+    const body = [{ count: 1 }];
+    const ctx = new DriveContext<typeof body>('/api/items');
+    expect(Object.hasOwn(ctx.toSnap().res, 'body')).toBe(false);
+
+    ctx.res.body = body;
+    const snapshot = ctx.toSnap();
+    expect(snapshot.res.body).not.toBe(body);
+    expect(snapshot.res.body?.[0]).not.toBe(body[0]);
+    expect(snapshot.res.body).toEqual(body);
+  });
+
+  test('omits the response type before decoding in both context and snapshot', () => {
+    const ctx = new DriveContext('/api/users');
+
+    expect(Object.hasOwn(ctx.res, 'type')).toBe(false);
+    expect(Object.hasOwn(ctx.toSnap().res, 'type')).toBe(false);
+  });
+
+  test('falls back to text when Content-Type is missing', () => {
+    const ctx = new DriveContext('https://api.test/users');
+    ctx.decode(
+      new Response(null, {
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }),
+    );
+
+    ctx.decode(new Response(null));
+
+    expect(ctx.res.type).toBe('txt');
+    expect(Object.hasOwn(ctx.res, 'charset')).toBe(false);
+  });
+
+  test('keeps the declared charset even when the media type is unknown', () => {
+    const ctx = new DriveContext('https://api.test/users');
+    ctx.decode(
+      new Response(null, {
+        headers: {
+          'Content-Type': 'application/x-unknown-momo-type; charset=gbk',
+        },
+      }),
+    );
+
+    expect(Object.hasOwn(ctx.res, 'type')).toBe(false);
+    expect(ctx.res.charset).toBe('gbk');
   });
 
   test('decodes response metadata before parsing its body', () => {
@@ -235,7 +230,16 @@ describe('DriveContext', () => {
 
     expect(ctx.res.status).toBe(204);
     expect(ctx.res.type).toBe('txt');
-    expect(ctx.res.charset).toBeUndefined();
+    expect(Object.hasOwn(ctx.res, 'charset')).toBe(false);
+
+    ctx.decode(
+      new Response(null, {
+        headers: { 'Content-Type': 'application/x-unknown-momo-type' },
+      }),
+    );
+
+    expect(Object.hasOwn(ctx.res, 'type')).toBe(false);
+    expect(Object.hasOwn(ctx.res, 'charset')).toBe(false);
   });
 
   test('preserves non-plain platform values in snapshots', () => {

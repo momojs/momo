@@ -1,11 +1,17 @@
 import type { Realizable } from '@momots/core';
 
-import type { DriveContext } from './context';
+import type { DriveContext } from './context.js';
 
-export type DriveContextSnap<T = unknown> = ReturnType<
-  DriveContext<T>['toSnap']
+/**
+ * 上下文快照。普通数据与响应元数据为副本；res.raw 与 res.stream 保留原引用，
+ * 需要读取正文而不消费原响应时，请自行 clone() 并消费完克隆。
+ */
+export type DriveContextSnap<T = unknown> = Pick<
+  DriveContext<T>,
+  'api' | 'url' | 'path' | 'req' | 'res' | 'data' | 'query' | 'json'
 >;
 
+/** repeat 的继续策略。 */
 export interface DriveRepeatPolicy<T = unknown> {
   /** 是否继续发送；快照包含当前响应的元数据。 */
   eligible?: (
@@ -38,7 +44,20 @@ export type DriveMiddlewareEntry<T = unknown> = [
   DriveMiddleware<T>,
 ];
 
-/** 接收器函数 */
+/**
+ * 默认解析器在消费响应流时同步通知下载进度，忽略回调返回值。
+ * 流已锁定时，请通过持锁的 reader 或请求的 AbortController 取消下载。
+ *
+ * @param params 当前进度、上下文和可选的数据块。
+ * @returns 无返回值。
+ * @example
+ * const controller = new AbortController();
+ * const receiver: DriveReceiver<unknown> = ({ loaded, done }) => {
+ *   if (!done && loaded > limit) controller.abort();
+ * };
+ * const { res } = await drive.request({ api, signal: controller.signal, receiver });
+ * if (res.stream) await res.stream.pipeTo(destination);
+ */
 export interface DriveReceiver<T> {
   (params: {
     loaded: number;
@@ -61,6 +80,25 @@ export interface DriveBodyParse<T> {
   ): Promise<void>;
 }
 
+/** 实例级响应解析器：对任意响应类型 T 成立。 */
+export type DriveParser = <T>(
+  ...args: Parameters<DriveBodyParse<T>>
+) => Promise<void>;
+
+/**
+ * 发送一次请求并返回 Response。
+ * 装饰器接收内层 transport，可在调用前后读写上下文，例如重试或附加 CSRF token。
+ *
+ * @param context 已完成编码的请求上下文；transport 可以替换 context.api 或 context.req。
+ * @returns 本次发送得到的 Response。
+ * @example
+ * const transport: DriveTransport = ({ api, req }) => fetch(api, req);
+ * const drive = new Drive({ transport: repeat(policy, transport) });
+ */
+export interface DriveTransport {
+  (context: DriveContext): Promise<Response>;
+}
+
 /** 请求体序列化函数 */
 export interface DriveDataStringify {
   (
@@ -70,14 +108,15 @@ export interface DriveDataStringify {
   ): string;
 }
 
-/** prepare 阶段中间件工厂：编码请求体、设置 timeout 等。 */
+/** prepare 阶段中间件工厂：在请求编码后设置 timeout 等发送前约束。 */
 export type DriveStagePrepare = <T>(options: {
-  stringify: DriveDataStringify;
   timeout?: number;
 }) => DriveMiddleware<T>;
 
-/** send 阶段中间件工厂：发起网络请求。 */
-export type DriveStageSend = <T>() => DriveMiddleware<T>;
+/** send 阶段中间件工厂：调用 transport 并写入响应元数据。 */
+export type DriveStageSend = <T>(options: {
+  transport: DriveTransport;
+}) => DriveMiddleware<T>;
 
 /** receive 阶段中间件工厂：解析响应体。 */
 export type DriveStageReceive = <T>(options: {
@@ -92,9 +131,11 @@ export type DriveParams = {
   /** 唯一标识生成器。 */
   stamp?: () => string;
   /** 响应解析器。 */
-  parser?: <T>() => DriveBodyParse<T>;
-  /** 请求体序列化器。 */
-  stringifier?: () => DriveDataStringify;
+  parser?: DriveParser;
+  /** JSON 序列化函数，默认 JSON.stringify。 */
+  stringifier?: DriveDataStringify;
+  /** 发送实现，默认 sender()。 */
+  transport?: DriveTransport;
   /** 请求阶段实现。 */
   stages?: {
     send?: DriveStageSend;
@@ -112,11 +153,11 @@ export type ExtraOptions<T> = {
   timeout?: number;
   /** 单次请求的扩展中间件。 */
   middlewares?: DriveMiddleware<T>[];
-  /** 响应解析器工厂。 */
-  parser?: () => DriveBodyParse<T>;
+  /** 响应解析器。 */
+  parser?: DriveBodyParse<T>;
   /** 下载进度回调。 */
   receiver?: DriveReceiver<T>;
-} & Pick<DriveParams, 'stringifier' | 'stages'>;
+} & Pick<DriveParams, 'stringifier' | 'transport' | 'stages'>;
 
 export type DriveRequest = {
   id?: string;
@@ -127,12 +168,9 @@ export type DriveRequest = {
 export type DrivePayload =
   | {
       json: unknown;
-      body?: never;
+      body?: null | undefined;
     }
-  | {
-      json?: never;
-      body?: BodyInit | null;
-    };
+  | ({ json?: undefined } & Pick<RequestInit, 'body'>);
 
 /** `RequestInit` 与扩展选项的合并体，作为请求初始化项。 */
 export type DriveInit<T> = Omit<RequestInit, 'body'> &
@@ -166,6 +204,7 @@ export type DriveTarget<T> = string | DriveMethodOptions<T>;
 /** 请求完成后的响应对象（`send` + `receive` 阶段已写入）。 */
 export type DriveFetchedResponse<T> = {
   type?: string;
+  /** Content-Type 声明的字符集。默认解析器按 UTF-8 读取文本和 JSON。 */
   charset?: string;
   raw: Response;
   headers: Headers;

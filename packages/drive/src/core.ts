@@ -1,12 +1,11 @@
-import type { Realizable } from '@momots/core';
-import { realize, TimeoutError } from '@momots/core';
-import { optional } from '@momots/core/cast/optional';
-import { isArray, isFunction, isObjectType } from 'remeda';
+import { optional, TimeoutError } from '@momots/core';
+import { isArray, isObjectType } from 'remeda';
 
-import { DriveContext } from './context';
-import { parser } from './parser';
+import { DriveContext } from './context.js';
+import { isTimeout } from './guard/is-timeout.js';
+import { parser } from './parser.js';
+import { sender } from './transports/sender.js';
 import type {
-  DriveBodyParse,
   DriveConstructorParams,
   DriveDataStringify,
   DriveFetchedContext,
@@ -18,15 +17,18 @@ import type {
   DriveMiddlewareEntry,
   DriveOpts,
   DriveParams,
+  DriveParser,
   DrivePattern,
   DriveStagePrepare,
   DriveStageReceive,
   DriveStageSend,
   DriveTarget,
-} from './types';
-import { compose } from './utils/compose';
-import { filtering } from './utils/match';
-import { stringifier } from './utils/stringifier';
+  DriveTransport,
+} from './types.js';
+import { encode } from './utils/codec.js';
+import { compose } from './utils/compose.js';
+import { filtering } from './utils/match.js';
+import { combined } from './utils/signal.js';
 
 const methods = [
   'GET',
@@ -55,31 +57,6 @@ function toParams(arg: DriveConstructorParams): DriveParams {
   return isArray(arg) ? { middlewares: arg } : arg;
 }
 
-function mergeAbortSignals(...signals: AbortSignal[]): AbortSignal {
-  if (signals.length === 1) return signals[0]!;
-  if (isFunction(AbortSignal?.any)) return AbortSignal.any(signals);
-
-  const controller = new AbortController();
-  const dispose = () => {
-    for (const signal of signals) {
-      signal.removeEventListener('abort', onAbort);
-    }
-  };
-  const onAbort = (event: Event) => {
-    controller.abort((event.currentTarget as AbortSignal).reason);
-    dispose();
-  };
-  for (const signal of signals) {
-    if (signal.aborted) {
-      controller.abort(signal.reason);
-      dispose();
-      return controller.signal;
-    }
-    signal.addEventListener('abort', onAbort, { once: true });
-  }
-  return controller.signal;
-}
-
 function assertFetched<T>(
   context: DriveContext<T>,
 ): asserts context is DriveFetchedContext<T> {
@@ -100,6 +77,13 @@ function assertBodyOnly(options: { receiver?: unknown }): void {
 function fetchedBoundary<T>(): DriveMiddleware<T> {
   return async (context, next) => {
     assertFetched(context);
+    await next();
+  };
+}
+
+function encoding<T>(stringify: DriveDataStringify): DriveMiddleware<T> {
+  return async (context, next) => {
+    encode(context, stringify);
     await next();
   };
 }
@@ -130,66 +114,62 @@ function extractBody<T>(context: DriveFetchedContext<T>): T {
   return context.res.body as T;
 }
 
-type DriveArgs<T> =
-  | [options: DriveMethodOptions<T>]
-  | [api: string, data?: object, init?: DriveMethodInit<T>];
-
-export class Drive implements DriveHttp {
-  private middlewares: DriveMiddlewareEntry[] = [];
-
-  private readonly stamp?: Realizable<string>;
-
-  private readonly parser: <T>() => DriveBodyParse<T> = parser;
-
-  private readonly stringifier: Realizable<DriveDataStringify> = stringifier;
-
-  private readonly prepare: DriveStagePrepare =
-    ({ stringify, timeout }) =>
-    async (ctx, next) => {
-      ctx.encode({ stringify });
-      const ms = timeout;
-      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
-        await next();
-        return;
-      }
-
-      const signals: AbortSignal[] = [];
-      if (ctx.req.signal) signals.push(ctx.req.signal);
-
-      if (!isFunction(AbortController)) {
-        await next();
-        return;
-      }
-
+const prepare: DriveStagePrepare =
+  ({ timeout }) =>
+  async (ctx, next) => {
+    if (isTimeout(timeout)) {
       const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(new TimeoutError(ms)),
-        ms,
-      );
-      signals.push(controller.signal);
-      ctx.req.signal = mergeAbortSignals(...signals);
+      ctx.req.signal = combined(ctx, controller);
+      const timer = setTimeout(() => {
+        controller.abort(new TimeoutError(timeout));
+      }, timeout);
       try {
         await next();
       } finally {
         clearTimeout(timer);
       }
-    };
-
-  private receive: DriveStageReceive =
-    ({ parse, receiver }) =>
-    async (ctx, next) => {
-      if (ctx.res.raw) {
-        await parse(ctx.res.raw, ctx, optional({ receiver }));
-      }
+    } else {
       await next();
-    };
+    }
+  };
 
-  private send: DriveStageSend = () => async (ctx, next) => {
-    const res = await fetch(ctx.api, ctx.req);
-    ctx.res.raw = res;
-    ctx.decode(res);
+const send: DriveStageSend =
+  ({ transport }) =>
+  async (ctx, next) => {
+    const response = await transport(ctx);
+    ctx.res.raw = response;
+    ctx.decode(response);
     await next();
   };
+
+const receive: DriveStageReceive =
+  ({ parse, receiver }) =>
+  async (ctx, next) => {
+    assertFetched(ctx);
+    await parse(ctx.res.raw, ctx, optional({ receiver }));
+    await next();
+  };
+
+type DriveArgs<T> =
+  | [options: DriveMethodOptions<T>]
+  | [api: string, data?: object, init?: DriveMethodInit<T>];
+
+export class Drive implements DriveHttp {
+  private readonly middlewares: DriveMiddlewareEntry[];
+
+  private readonly stamp: (() => string) | undefined;
+
+  private readonly parser: DriveParser;
+
+  private readonly stringifier: DriveDataStringify;
+
+  private readonly transport: DriveTransport;
+
+  private readonly prepare: DriveStagePrepare;
+
+  private readonly send: DriveStageSend;
+
+  private readonly receive: DriveStageReceive;
 
   declare get: DriveHttp['get'];
   declare put: DriveHttp['put'];
@@ -215,25 +195,22 @@ export class Drive implements DriveHttp {
 
   constructor(opts: DriveConstructorParams = {}) {
     const {
-      stages,
       stamp,
-      parser,
-      stringifier,
-      middlewares, //
+      stages = {},
+      middlewares = [],
+      parser: parse = parser(),
+      transport = sender(),
+      stringifier = JSON.stringify, //
     } = toParams(opts);
 
-    const {
-      send,
-      prepare,
-      receive, //
-    } = stages ?? {};
-    if (send) this.send = send;
-    if (stamp) this.stamp = stamp;
-    if (parser) this.parser = parser;
-    if (prepare) this.prepare = prepare;
-    if (receive) this.receive = receive;
-    if (stringifier) this.stringifier = stringifier;
-    if (middlewares) this.middlewares = [...middlewares];
+    this.stamp = stamp;
+    this.parser = parse;
+    this.transport = transport;
+    this.stringifier = stringifier;
+    this.middlewares = [...middlewares];
+    this.prepare = stages.prepare ?? prepare;
+    this.send = stages.send ?? send;
+    this.receive = stages.receive ?? receive;
 
     this.derived();
   }
@@ -249,45 +226,44 @@ export class Drive implements DriveHttp {
   public request = async <T>({
     api,
     data,
-    stages,
     timeout,
-    middlewares: use,
-    stringifier,
     receiver,
-    parser,
+    stages = {},
+    middlewares = [],
+    parser = this.parser,
+    transport = this.transport,
+    stringifier = this.stringifier,
     ...rest
   }: DriveOpts<T>) => {
-    const { middlewares, stamp } = this;
-
     const {
-      send,
-      prepare,
-      receive, //
-    } = stages ?? {};
+      prepare = this.prepare,
+      send = this.send,
+      receive = this.receive, //
+    } = stages;
 
-    const id = realize(stamp);
-    const context = new DriveContext<T>(api, {
-      ...rest,
-      ...optional({ data, id }),
-    });
-
-    const parse = realize(parser ?? this.parser<T>);
-
-    const stringify = realize<DriveDataStringify, []>(
-      stringifier ?? this.stringifier,
+    const context = new DriveContext<T>(
+      api,
+      optional({
+        ...rest,
+        data,
+        id: this.stamp?.(),
+      }),
     );
 
-    const matched = filtering(context.path, middlewares, () =>
-      context.toSnap(),
+    const matched = filtering(
+      context.path,
+      this.middlewares,
+      () => context.toSnap(),
     );
 
     const composed = compose<DriveContext<T>>([
       ...matched,
-      ...(use ?? []),
-      (prepare ?? this.prepare)(optional({ stringify, timeout })),
-      (send ?? this.send)(),
-      fetchedBoundary<T>(),
-      (receive ?? this.receive)(optional({ parse, receiver })),
+      ...middlewares,
+      encoding(stringifier),
+      prepare(optional({ timeout })),
+      send({ transport }),
+      fetchedBoundary(),
+      receive(optional({ parse: parser, receiver })),
     ]);
 
     try {

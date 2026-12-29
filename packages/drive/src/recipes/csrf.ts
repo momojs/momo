@@ -1,11 +1,12 @@
 import type { Nil, Realizable } from '@momots/core';
-import { cardinality, eliminate, realize } from '@momots/core';
-import { optional } from '@momots/core/cast/optional';
+import { cardinality, eliminate, optional, realize } from '@momots/core';
 import { isString } from 'remeda';
 
-import { aborted } from '../error';
-import type { SendFetcher } from '../stages/sender';
-import type { DriveRequest, DriveStageSend } from '../types';
+import { aborted } from '../error.js';
+import { isCsrfUrl } from '../guard/is-csrf-url.js';
+import { isSafeMethod } from '../guard/is-safe-method.js';
+import { sender } from '../transports/sender.js';
+import type { DriveRequest, DriveTransport } from '../types.js';
 
 export interface CsrfOptions {
   /** 每次发送前求值；只允许这个 HTTP(S) origin。 */
@@ -25,24 +26,6 @@ export class CsrfTokenMissingError extends Error {
   }
 }
 
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
-function isSafeMethod(method: string): boolean {
-  return SAFE_METHODS.has(method.toUpperCase());
-}
-
-/**
- * `origin` 只接受协议、主机、端口。
- * `request` 同样要求 HTTP(S) 且不带账号，但允许路径、查询和片段。
- */
-function isCsrfUrl(url: URL, kind: 'origin' | 'request' = 'origin'): boolean {
-  const { protocol, username, password, pathname, search, hash } = url;
-  const endpoint =
-    (protocol === 'http:' || protocol === 'https:') && !username && !password;
-  if (kind === 'request') return endpoint;
-  return endpoint && pathname === '/' && !search && !hash;
-}
-
 function isNonEmptyString(value: unknown): value is string {
   return isString(value) && cardinality(value.trim()) > 0;
 }
@@ -53,7 +36,7 @@ function toTarget(value: string): URL {
 
 function toOrigin(value: string): string {
   const url = new URL(value);
-  if (!isCsrfUrl(url)) {
+  if (!isCsrfUrl(url, 'origin')) {
     throw new TypeError('CSRF origin must be an HTTP(S) origin');
   }
   return url.origin;
@@ -67,22 +50,25 @@ function toSnapshot(req: DriveRequest) {
 }
 
 /**
- * 创建在 prepare 后校验请求并附加 CSRF token 的发送阶段。
+ * 创建校验请求目标并附加 CSRF token 的 transport 装饰器。
+ * 校验后的请求（含 token 与 redirect: 'error'）写回 context.req，作为实际发送的请求。
  *
  * @param options 可信 origin、token 解析器与可选 header 名称。
- * @param fetcher Fetch-compatible 请求函数，默认使用 globalThis.fetch。
- * @returns Drive 发送阶段。
+ * @param transport 内层 transport，默认 sender()。
+ * @returns 校验后调用内层 transport 的 transport。
  * @example
- * const send = csrf({
- *   origin: 'https://api.example.com',
- *   token: () => readToken(),
+ * const drive = new Drive({
+ *   transport: csrf({
+ *     origin: 'https://api.example.com',
+ *     token: () => readToken(),
+ *   }),
  * });
  */
 export function csrf(
   { token, origin, header = 'X-CSRF-Token' }: CsrfOptions,
-  fetcher: SendFetcher = globalThis.fetch,
-): DriveStageSend {
-  return () => async (context, next) => {
+  transport: DriveTransport = sender(),
+): DriveTransport {
+  return async (context) => {
     const { api } = context;
 
     const req = toSnapshot(context.req);
@@ -101,7 +87,7 @@ export function csrf(
     }
 
     if (!isNonEmptyString(method)) {
-      throw new TypeError('CSRF send requires a method resolved by prepare');
+      throw new TypeError('CSRF transport requires a resolved request method');
     }
 
     const name = realize(header);
@@ -133,9 +119,6 @@ export function csrf(
     aborted(req.signal, 'throw');
     context.api = target.href;
     context.req = req;
-    const response = await fetcher(target.href, req);
-    context.res.raw = response;
-    context.decode(response);
-    await next();
+    return transport(context);
   };
 }

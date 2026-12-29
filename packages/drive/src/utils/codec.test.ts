@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  decodeHeader,
-  encodeApi,
-  encodeBody,
-  encodeData,
-  encodeHeader,
-  encodeJson,
-  encodeQuery,
-  passthroughBody,
-} from './codec';
+import { DriveContext } from '../context';
+import { encode, encodeData, encodeJson, encodeQuery } from './codec';
+
+type Params = ConstructorParameters<typeof DriveContext>[1];
+
+const encoded = (api: string, params?: Params) => {
+  const context = new DriveContext(api, params);
+  encode(context, JSON.stringify);
+  return context;
+};
 
 describe('encodeQuery', () => {
   test('adds query parameters to absolute and relative URLs', () => {
@@ -57,15 +57,6 @@ describe('encodeQuery', () => {
 
     expect(encodeQuery(api, new URLSearchParams())).toBe(api);
   });
-
-  test('keeps encodeApi as a compatibility wrapper', () => {
-    const query = new URLSearchParams({ page: '2' });
-
-    expect(encodeApi('/items?active=1#results', query)).toBe(
-      '/items?page=2&active=1#results',
-    );
-    expect(encodeApi('/items#results', { page: 2 })).toBe('/items#results');
-  });
 });
 
 describe('request body encoding', () => {
@@ -93,83 +84,150 @@ describe('request body encoding', () => {
     );
   });
 
-  test('passes an explicit native body through unchanged', () => {
-    const blob = new Blob(['file']);
-
-    expect(passthroughBody(blob)).toBe(blob);
-  });
-
-  test('encodes automatic JSON object and array data', () => {
-    expect(encodeData({ data: { id: 1 }, stringify: JSON.stringify })).toBe(
-      '{"id":1}',
-    );
-    expect(encodeBody({ data: [1, 2], stringify: JSON.stringify })).toBe(
-      '[1,2]',
-    );
-  });
-
-  test('passes native body values through unchanged', () => {
-    const blob = new Blob(['file']);
-
-    expect(encodeBody({ data: blob, stringify: JSON.stringify })).toBe(blob);
-    expect(encodeHeader({ data: blob, body: blob })).toEqual({});
-  });
-
-  test('does not emit a JSON content type for a native body', () => {
-    const blob = new Blob(['file']);
-
-    expect(encodeHeader({ data: { id: 1 }, body: blob })).toEqual({});
-  });
-
-  test('emits a JSON content type only for JSON data with a string body', () => {
-    expect(encodeHeader({ data: { id: 1 }, body: '{"id":1}' })).toEqual({
-      'Content-Type': 'application/json',
+  test('encodes automatic JSON object and array data with a content type', () => {
+    expect(encodeData({ id: 1 }, JSON.stringify)).toEqual({
+      body: '{"id":1}',
+      headers: { 'Content-Type': 'application/json' },
     });
-    expect(encodeHeader({ data: [1, 2], body: '[1,2]' })).toEqual({
-      'Content-Type': 'application/json',
-    });
-    expect(encodeHeader({ data: { id: 1 }, body: undefined })).toEqual({});
+    expect(encodeData([1, 2], JSON.stringify).body).toBe('[1,2]');
   });
 
-  test('does not treat query parameters as a request body', () => {
-    expect(
-      encodeData({
-        data: new URLSearchParams({ page: '2' }),
-        stringify: JSON.stringify,
-      }),
-    ).toBeUndefined();
+  test('passes native body values through without a content type', () => {
+    const blob = new Blob(['file']);
+
+    expect(encodeData(blob, JSON.stringify)).toEqual({ body: blob });
+  });
+
+  test('rejects data that no channel can encode', () => {
+    class Dto {
+      name = 'momo';
+    }
+
+    for (const data of [new Dto(), new Map([['a', 1]]), new Date(0)]) {
+      expect(() => encodeData(data, JSON.stringify)).toThrow(TypeError);
+    }
   });
 });
 
-describe('response headers', () => {
-  test('detects JSON media types with structured syntax suffixes', () => {
-    const response = new Response('{}', {
-      headers: {
-        'Content-Type': 'application/problem+json; charset=utf-8',
-      },
+describe('encode', () => {
+  test('encodes explicit query parameters without creating a body', () => {
+    const ctx = encoded('/api/users?active=1#details', {
+      query: new URLSearchParams({ page: '2' }),
     });
 
-    expect(decodeHeader(response)).toEqual({
-      type: 'json',
-      charset: 'utf-8',
-    });
+    expect(ctx.api).toBe('/api/users?page=2&active=1#details');
+    expect(Object.hasOwn(ctx.req, 'body')).toBe(false);
+    expect(ctx.req.method).toBe('GET');
+    expect(ctx.req.headers.has('Content-Type')).toBe(false);
   });
 
-  test('parses case-insensitive quoted charset without reading quoted semicolons as parameters', () => {
-    const response = new Response('{}', {
-      headers: {
-        'Content-Type':
-          'application/json; note="a;charset=wrong"; CHARSET="utf-8"',
-      },
-    });
+  test('preserves an explicit null body without automatic payload data', () => {
+    const ctx = encoded('/api/users', { body: null });
 
-    expect(decodeHeader(response)).toEqual({
-      type: 'json',
-      charset: 'utf-8',
-    });
+    expect(ctx.req.body).toBeNull();
+    expect(ctx.req.method).toBe('GET');
   });
 
-  test('falls back to text when Content-Type is missing', () => {
-    expect(decodeHeader(new Response('plain'))).toEqual({ type: 'txt' });
+  test('encodes explicit json with its content type', () => {
+    const json = { profile: { name: 'Ada' } };
+    const ctx = encoded('/api/users', { json });
+
+    expect(ctx.req.body).toBe(JSON.stringify(json));
+    expect(ctx.req.method).toBe('POST');
+    expect(ctx.req.headers.get('Content-Type')).toBe('application/json');
+  });
+
+  test('treats undefined json as no json channel', () => {
+    const ctx = encoded('/api/users', { json: undefined });
+
+    expect(Object.hasOwn(ctx.req, 'body')).toBe(false);
+    expect(ctx.req.method).toBe('GET');
+  });
+
+  test('rejects explicit json that does not serialize to a string', () => {
+    for (const json of [() => undefined, Symbol('value')]) {
+      expect(() => encoded('/api/users', { json })).toThrow(
+        'Drive json must serialize to a string',
+      );
+    }
+  });
+
+  test('keeps a caller-provided content type', () => {
+    const ctx = encoded('/api/users', {
+      json: { id: 1 },
+      headers: { 'Content-Type': 'application/vnd.momo+json' },
+    });
+
+    expect(ctx.req.headers.get('Content-Type')).toBe(
+      'application/vnd.momo+json',
+    );
+  });
+
+  test('passes an explicit native body through unchanged', () => {
+    const body = new Blob(['file']);
+    const ctx = encoded('/api/files', { body });
+
+    expect(ctx.req.body).toBe(body);
+    expect(ctx.req.method).toBe('POST');
+    expect(ctx.req.headers.has('Content-Type')).toBe(false);
+  });
+
+  test('rejects unsupported automatic data instead of dropping it', () => {
+    expect(() => encoded('/api/users', { data: new Map() })).toThrow(
+      'Drive data must be URLSearchParams, a non-string BodyInit, a plain object, or an array',
+    );
+  });
+
+  test('rejects automatic query data combined with explicit query', () => {
+    expect(() =>
+      encoded('/api/users', {
+        data: new URLSearchParams({ automatic: '1' }),
+        query: new URLSearchParams({ page: '2' }),
+      }),
+    ).toThrow('Drive request cannot combine query with URLSearchParams data');
+  });
+
+  test('rejects automatic payload data combined with explicit json', () => {
+    expect(() =>
+      encoded('/api/users', {
+        data: { automatic: true },
+        json: { current: true },
+      }),
+    ).toThrow('Drive request cannot combine payload data with json or body');
+  });
+
+  test('rejects automatic payload data combined with explicit body', () => {
+    expect(() =>
+      encoded('/api/users', {
+        body: new Blob(['current']),
+        data: { automatic: true },
+      }),
+    ).toThrow('Drive request cannot combine payload data with json or body');
+  });
+
+  test('rejects explicit json combined with explicit body', () => {
+    expect(() =>
+      encoded('/api/users', {
+        body: new Blob(['file']),
+        json: { current: true },
+      }),
+    ).toThrow('Drive request cannot combine json with body');
+  });
+
+  test('allows automatic data alongside a different explicit channel', () => {
+    const dataJson = encoded('/api/users', {
+      data: { automatic: true },
+      query: new URLSearchParams({ page: '2' }),
+    });
+    const body = new Blob(['file']);
+    const dataQuery = encoded('/api/files', {
+      data: new URLSearchParams({ folder: 'docs' }),
+      body,
+    });
+
+    expect(dataJson.api).toBe('/api/users?page=2');
+    expect(dataJson.req.body).toBe('{"automatic":true}');
+    expect(dataQuery.api).toBe('/api/files?folder=docs');
+    expect(dataQuery.req.body).toBe(body);
   });
 });

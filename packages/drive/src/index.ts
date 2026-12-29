@@ -1,7 +1,8 @@
-export * from './context';
-export * from './core';
-export * from './parser';
-export * from './stages';
+export * from './context.js';
+export * from './core.js';
+export { DriveAbortError } from './error.js';
+export * from './parser.js';
+export * from './transports/index.js';
 export type {
   DriveBodyParse,
   DriveConstructorParams,
@@ -20,6 +21,7 @@ export type {
   DriveNext,
   DriveOpts,
   DriveParams,
+  DriveParser,
   DrivePattern,
   DrivePayload,
   DrivePredicate,
@@ -29,5 +31,5 @@ export type {
   DriveStagePrepare,
   DriveStageReceive,
   DriveStageSend,
-} from './types';
-export * from './utils/search-params';
+  DriveTransport,
+} from './types.js';

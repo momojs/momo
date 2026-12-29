@@ -34,13 +34,13 @@
       "types": "./dist/recipes/csrf.d.ts",
       "import": "./dist/recipes/csrf.js"
     },
-    "./stages": {
-      "types": "./dist/stages/index.d.ts",
-      "import": "./dist/stages/index.js"
+    "./transports": {
+      "types": "./dist/transports/index.d.ts",
+      "import": "./dist/transports/index.js"
     },
-    "./stages/repeat": {
-      "types": "./dist/stages/repeat.d.ts",
-      "import": "./dist/stages/repeat.js"
+    "./transports/repeat": {
+      "types": "./dist/transports/repeat.d.ts",
+      "import": "./dist/transports/repeat.js"
     },
     "./types": {
       "types": "./dist/types.d.ts",
@@ -72,7 +72,7 @@
     "wildcard-match": "^5.1.4"
   },
   "peerDependencies": {
-    "@momots/core": ">=0.1.1-alpha.6 <0.2.0",
+    "@momots/core": ">=0.1.1-alpha.8 <0.2.0",
     "remeda": "^2.32.0"
   }
 }
