@@ -12,10 +12,10 @@ release requires both `react` and `react-dom` to satisfy `^19.2.7`
 (`>=19.2.7 <20.0.0`). Use matching versions of React and React DOM.
 
 ```sh
-bun add @momots/design@alpha @momots/core@beta @momots/host@beta
+bun add @momots/design@alpha @momots/core@alpha @momots/host@beta
 bun add @base-ui/react @hugeicons/core-free-icons @hugeicons/react
 bun add react@^19.2.7 react-dom@^19.2.7
-bun add cn cva date-fns motion remeda tailwindcss type-fest
+bun add cn cva date-fns motion remeda@2 tailwindcss type-fest@6.0.3
 ```
 
 `@ncdai/react-wheel-picker`, `morphicons`, and `motion-plus` are installed by

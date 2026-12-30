@@ -12,10 +12,10 @@ The React API compatibility baseline is **19.2+**; hooks directly use native `us
 `react` and `react-dom` peer ranges are both `^19.2.7` (`>=19.2.7 <20.0.0`). Install matching React and React DOM versions.
 
 ```bash
-bun add @momots/design@alpha @momots/core@beta @momots/host@beta
+bun add @momots/design@alpha @momots/core@alpha @momots/host@beta
 bun add @base-ui/react @hugeicons/react @hugeicons/core-free-icons
 bun add react@^19.2.7 react-dom@^19.2.7
-bun add cn cva date-fns motion remeda tailwindcss type-fest
+bun add cn cva date-fns motion remeda@2 tailwindcss type-fest@6.0.3
 ```
 
 Applications provide `@momots/core`, `@momots/host`, `@base-ui/react`, `motion`, `react`, `react-dom`, `remeda`, `type-fest`, `cn`, `cva`, `date-fns`, and Hugeicons as peer dependencies, avoiding duplicate React, utilities, icons, or animation runtimes in the library bundle.
