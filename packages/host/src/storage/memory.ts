@@ -39,3 +39,13 @@ export const memory = singleton(
   Symbol.for('@momots/host/memory'),
   () => new MemoryStorage(), //
 );
+
+/**
+ * Check whether a value is an instance of this module's MemoryStorage.
+ * @param val - Value to check.
+ * @returns True for instances of MemoryStorage.
+ * @example isMemoryStorage(new MemoryStorage()) // true
+ */
+export const isMemoryStorage = (val: unknown): val is MemoryStorage => {
+  return val instanceof MemoryStorage;
+};

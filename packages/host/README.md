@@ -3,7 +3,7 @@
 `@momots/host` provides utilities for storage, binary data, Fetch, CSS, and DOM
 APIs.
 
-Version `0.1.0-beta.8` uses the `beta` tag.
+Version `0.1.0-beta.9` uses the `beta` tag.
 
 ## Install
 

@@ -1,8 +1,15 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 
-import { MemoryStorage, memory, Storagefy } from './index';
+import { isMemoryStorage, MemoryStorage, memory, Storagefy } from './index';
 
 describe('MemoryStorage', () => {
+  test('identifies only MemoryStorage instances', () => {
+    expect(isMemoryStorage(new MemoryStorage())).toBe(true);
+    expect(isMemoryStorage(memory)).toBe(true);
+    expect(isMemoryStorage({ ...memory })).toBe(false);
+    expect(isMemoryStorage(null)).toBe(false);
+  });
+
   test('implements the Storage contract', () => {
     const storage = new MemoryStorage();
 
