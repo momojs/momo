@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 import { Sparkles } from 'lucide-react';
 import type { Variants } from 'motion/react';
 import { motion, useReducedMotion } from 'motion/react';

@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 
-import { optional } from '@momots/core/cast/optional';
-import { toFinite } from '@momots/core/toFinite';
+import { optional, toFinite } from '@momots/core';
 import type { ValueAnimationTransition } from 'motion/react';
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import type { AnimateNumberProps } from 'motion-plus/react';

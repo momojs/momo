@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 
 import { DocsContent, loadDocs } from '@/components/docs-page';
 

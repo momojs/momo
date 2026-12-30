@@ -11,7 +11,7 @@ import {
   Moon02Icon,
   Sun03Icon,
 } from '@hugeicons/core-free-icons';
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 
 import { useSiteTranslations } from '@/lib/site-translations';
 

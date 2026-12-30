@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 
 import type {
   SkeletonShape,

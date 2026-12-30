@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 
 import { Button } from '../../../../../packages/design/src/components/button';
 import type {

@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import { optional } from '@momots/core/cast/optional';
+import { optional } from '@momots/core/optional';
 import { useI18n } from 'fumadocs-ui/contexts/i18n';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
