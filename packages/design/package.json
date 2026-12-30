@@ -47,6 +47,10 @@
       "types": "./dist/components/combobox.d.ts",
       "import": "./dist/components/combobox.js"
     },
+    "./components/context-menu": {
+      "types": "./dist/components/context-menu.d.ts",
+      "import": "./dist/components/context-menu.js"
+    },
     "./components/dialog": {
       "types": "./dist/components/dialog.d.ts",
       "import": "./dist/components/dialog.js"

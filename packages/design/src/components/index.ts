@@ -4,6 +4,7 @@ export * from './badge.js';
 export * from './button.js';
 export * from './checkbox.js';
 export * from './combobox.js';
+export * from './context-menu.js';
 export * from './dialog.js';
 export * from './drawer.js';
 export * from './field.js';
