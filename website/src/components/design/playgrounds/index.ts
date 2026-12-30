@@ -6,6 +6,7 @@ export { BadgePlayground } from './badge';
 export { ButtonPlayground } from './button';
 export { CheckboxPlayground } from './checkbox';
 export { ComboboxPlayground } from './combobox';
+export { ContextMenuPlayground } from './context-menu';
 export { ControlTypesPlayground } from './control-types';
 export { DialogPlayground } from './dialog';
 export { DrawerPlayground } from './drawer';

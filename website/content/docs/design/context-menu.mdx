@@ -1,0 +1,81 @@
+---
+title: ContextMenu
+description: Open a menu at the pointer with a right-click or a long press.
+icon: MousePointerClick
+---
+
+Use `ContextMenu` for actions scoped to a file list, canvas, or table row. Open the menu in the file list below to show hidden files or choose the file name sort order in the submenu.
+
+<ContextMenuPlayground />
+
+## Basic usage
+
+Import the container from `@momots/design/components/context-menu`. Use the same items, groups, separators, and submenus as [Menu](/docs/design/menu).
+
+```tsx
+import { useState } from 'react';
+import { ContextMenu } from '@momots/design/components/context-menu';
+import { MenuCheckboxItem, MenuItem, MenuSeparator } from '@momots/design/components/menu';
+
+export function FileList() {
+  const [showHidden, setShowHidden] = useState(false);
+
+  return (
+    <ContextMenu
+      title='Files'
+      trigger={
+        <ul aria-label='Project files'>
+          <li>README.md</li>
+          {showHidden && <li>.gitignore</li>}
+        </ul>
+      }
+    >
+      <MenuCheckboxItem checked={showHidden} onCheckedChange={setShowHidden}>
+        Show hidden files
+      </MenuCheckboxItem>
+      <MenuSeparator />
+      <MenuItem disabled={!showHidden} onClick={() => setShowHidden(false)}>
+        Reset settings
+      </MenuItem>
+    </ContextMenu>
+  );
+}
+```
+
+A regular click preserves the trigger's existing action. Right-click or press and hold with one finger to open the menu at that point. Moving the finger or lifting it early cancels the pending long press. For a button that opens a menu on click, use [Menu](/docs/design/menu).
+
+## Trigger and keyboard
+
+The required `trigger` accepts a React element or a `(props, state) => JSX` callback. The callback exposes `state.open`. Forward all `props` to the same DOM node to preserve event handlers, focus management, and the ref.
+
+```tsx
+<ContextMenu
+  title='Project actions'
+  trigger={(props, state) => (
+    <div {...props} data-active={state.open}>
+      Current project
+    </div>
+  )}
+>
+  <MenuItem onClick={editProject}>Edit project</MenuItem>
+</ContextMenu>
+```
+
+The trigger is focusable by default. Focus it and press `Shift + F10` or the context menu key to open the menu. Use the arrow keys to move between items and enter or leave submenus. Press Enter or Space to activate an item and Escape to close the current menu. Set `tabIndex` on the trigger element or in `triggerProps` to override the default.
+
+## Props and content nodes
+
+| Prop | Description |
+| --- | --- |
+| `disabled` | Disable the custom menu and preserve the browser's native context menu |
+| `triggerProps` | DOM attributes, event handlers, and ref for the trigger area |
+| `open` / `defaultOpen` | Controlled open state or uncontrolled initial state. The menu starts closed by default |
+| `onOpenChange` / `onChange` | Call `details.cancel()` in `onOpenChange` to cancel a request. Only accepted requests reach `onChange` |
+| `size` | Item density. Submenus inherit `sm`, `md` (default), or `lg` from the parent |
+| `title` / `description` / `children` / `footer` | Heading, description, items, and footer |
+| `slots` | Configure `header`, `title`, `description`, `content`, and `footer` using [Content Slots](/docs/design/content-slots) |
+| `className` / `popupProps` | Popup styles and attributes. Use `popupProps` to supply an accessible name |
+| `side` / `align` / `sideOffset` / `alignOffset` | Adjust placement and offsets relative to the pointer. The menu adapts near viewport edges |
+| `positionerProps.anchor` | Use a custom positioning anchor in place of the pointer location |
+
+Checkbox and radio items keep the menu open by default. The contents unmount after the exit animation. To preserve a selection across openings, store it outside the menu as in the example above.

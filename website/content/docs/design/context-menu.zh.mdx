@@ -1,0 +1,81 @@
+---
+title: ContextMenu
+description: 右键点击或长按目标区域，在操作位置打开上下文菜单。
+icon: MousePointerClick
+---
+
+`ContextMenu` 适合文件列表、画布或表格行等具有局部操作的区域。试着在下面的文件列表中打开菜单，切换隐藏文件的显示状态，或在子菜单中按文件名排序。
+
+<ContextMenuPlayground />
+
+## 基本用法
+
+从 `@momots/design/components/context-menu` 导入容器。菜单项、分组、分隔线和子菜单直接复用 [Menu](/docs/design/menu) 的组件。
+
+```tsx
+import { useState } from 'react';
+import { ContextMenu } from '@momots/design/components/context-menu';
+import { MenuCheckboxItem, MenuItem, MenuSeparator } from '@momots/design/components/menu';
+
+export function FileList() {
+  const [showHidden, setShowHidden] = useState(false);
+
+  return (
+    <ContextMenu
+      title='文件列表'
+      trigger={
+        <ul aria-label='项目文件'>
+          <li>README.md</li>
+          {showHidden && <li>.gitignore</li>}
+        </ul>
+      }
+    >
+      <MenuCheckboxItem checked={showHidden} onCheckedChange={setShowHidden}>
+        显示隐藏文件
+      </MenuCheckboxItem>
+      <MenuSeparator />
+      <MenuItem disabled={!showHidden} onClick={() => setShowHidden(false)}>
+        重置设置
+      </MenuItem>
+    </ContextMenu>
+  );
+}
+```
+
+普通点击保留触发区原有操作。右键点击或单指长按会在操作位置打开菜单，手指滑动或提前抬起会取消等待中的长按。需要通过按钮点击展开时，使用 [Menu](/docs/design/menu)。
+
+## 触发区与键盘
+
+`trigger` 必填，接受一个 React 元素或 `(props, state) => JSX`。回调中的 `state.open` 表示菜单是否打开。将完整的 `props` 传给同一个 DOM 节点，以保留事件、焦点管理与 ref。
+
+```tsx
+<ContextMenu
+  title='项目操作'
+  trigger={(props, state) => (
+    <div {...props} data-active={state.open}>
+      当前项目
+    </div>
+  )}
+>
+  <MenuItem onClick={editProject}>编辑项目</MenuItem>
+</ContextMenu>
+```
+
+触发区默认可聚焦。聚焦后按 `Shift + F10` 或键盘上的菜单键打开菜单。使用方向键移动焦点和进出子菜单，按 Enter 或 Space 执行操作，按 Escape 关闭当前菜单。触发区元素或 `triggerProps` 上的 `tabIndex` 可以覆盖默认值。
+
+## 属性与内容节点
+
+| 属性 | 说明 |
+| --- | --- |
+| `disabled` | 禁用自定义菜单，保留浏览器原生右键菜单 |
+| `triggerProps` | 传入触发区的 DOM 属性、事件和 ref |
+| `open` / `defaultOpen` | 受控打开状态或非受控初值，默认关闭 |
+| `onOpenChange` / `onChange` | 在 `onOpenChange` 中调用 `details.cancel()` 可取消请求。只有未取消的请求才触发 `onChange` |
+| `size` | 菜单项密度，可选 `sm`、`md`、`lg`，默认为 `md`，子菜单继承此值 |
+| `title` / `description` / `children` / `footer` | 标题、说明、菜单项和页脚 |
+| `slots` | 配置 `header`、`title`、`description`、`content`、`footer`，遵循 [Content Slots](/docs/design/content-slots) 约定 |
+| `className` / `popupProps` | 定制菜单浮层样式和属性，可用 `popupProps` 指定可访问名称 |
+| `side` / `align` / `sideOffset` / `alignOffset` | 调整浮层相对于操作位置的方向、对齐和偏移，靠近视口边缘时会自动避让 |
+| `positionerProps.anchor` | 指定自定义定位锚点，覆盖默认的操作位置 |
+
+复选项和单选项默认在选择后保持菜单打开。菜单退出时内容会卸载，需要跨次打开保留的选择应像上面的示例一样保存在容器外部。
