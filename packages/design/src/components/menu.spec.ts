@@ -258,6 +258,7 @@ test('submenu arrows navigate and selecting a child closes the whole tree', asyn
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Share' })).toBeFocused();
+  await expect(page.locator('[data-slot="menu-popup"]')).toHaveCount(0);
   expect(await page.evaluate(() => window.menuFixture.events)).toEqual(['pdf']);
 });
 
