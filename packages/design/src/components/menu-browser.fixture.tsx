@@ -7,6 +7,8 @@ import { createRoot } from 'react-dom/client';
 
 import { defineTheme, MotionUIThemeProvider } from '../motion';
 import { Button } from './button';
+import type { ContextMenuProps } from './context-menu';
+import { ContextMenu } from './context-menu';
 import * as parts from './menu';
 
 const root = createRoot(document.getElementById('root')!);
@@ -59,13 +61,36 @@ function basic(props: parts.MenuProps = {}) {
   );
 }
 
+function context(props: Partial<ContextMenuProps> = {}) {
+  mount(
+    <ContextMenu
+      trigger={
+        <div id='canvas' style={{ position: 'fixed', inset: 0 }}>
+          Canvas
+        </div>
+      }
+      title='Canvas actions'
+      onChange={(open) => events.push(open)}
+      {...props}
+    >
+      <parts.MenuItem onClick={() => events.push('copy')}>Copy</parts.MenuItem>
+      <parts.MenuCheckboxItem shortcut='⌘G'>Grid</parts.MenuCheckboxItem>
+      <parts.MenuSubmenu label='Export'>
+        <parts.MenuItem onClick={() => events.push('pdf')}>PDF</parts.MenuItem>
+      </parts.MenuSubmenu>
+    </ContextMenu>,
+  );
+}
+
 const api = {
   h,
   createRef,
   mount,
   basic,
+  context,
   events,
   Button,
+  ContextMenu,
   DirectionProvider,
   ...parts,
 };
