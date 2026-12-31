@@ -1,4 +1,4 @@
-import { expect, test } from '../../playwright.fixture';
+import { expect, hoverListItem, test } from '../../playwright.fixture';
 import type {} from './combobox.fixture';
 
 test.use({ fixturePath: 'combobox', readySelector: '#fruit' });
@@ -137,23 +137,35 @@ test('controlled selection waits for the caller; defaultValue works without a co
 });
 
 test('disabled and readonly controls reject edits', async ({ page }) => {
+  const input = page.getByRole('combobox');
   await page.evaluate(() =>
     window.comboboxFixture.configure({ disabled: true }),
   );
-  await expect(page.getByRole('combobox')).toBeDisabled();
+  await expect(input).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Show options' }),
   ).toBeDisabled();
   await page.evaluate(() =>
     window.comboboxFixture.configure({ disabled: false, readOnly: true }),
   );
-  await expect(page.getByRole('combobox')).toHaveAttribute('readonly', '');
-  await page.getByRole('combobox').focus();
-  await page.getByRole('combobox').press('ArrowDown');
-  await expect(page.getByRole('combobox')).toHaveAttribute(
-    'aria-expanded',
-    'false',
+  await expect(input).toHaveAttribute('readonly', '');
+  await input.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('listbox')).toHaveAttribute(
+    'aria-readonly',
+    'true',
   );
+  await expect(input).toHaveAttribute('aria-activedescendant', /.+/);
+  await input.press('Enter');
+  await page.getByRole('option', { name: 'Cherry' }).click();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('#value')).toHaveText('null');
+  expect(await page.evaluate(() => window.comboboxFixture.requests)).toEqual(
+    [],
+  );
+  expect(await page.evaluate(() => window.comboboxFixture.changes)).toEqual([]);
+  await input.press('Escape');
+  await expect(input).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('controlled query and external filtering are independent of selection', async ({
@@ -220,7 +232,7 @@ test('keyboard and pointer highlights move the shared highlight layer', async ({
   await page.getByRole('combobox').press('ArrowDown');
   await expect(highlight).toHaveCount(1);
   await expect.poll(offset('Apple')).toBeLessThan(1);
-  await page.getByRole('option', { name: 'Cherry' }).hover();
+  await hoverListItem(page.getByRole('option', { name: 'Cherry' }));
   await expect.poll(offset('Cherry')).toBeLessThan(1);
   await expect(page.getByRole('option', { name: 'Apple' })).not.toHaveClass(
     /bg-momo-bg-surface-muted/,

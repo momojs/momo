@@ -36,8 +36,10 @@ const rulesOf = (
 const isSameOriginSheet = (sheet: CSSStyleSheet): boolean =>
   !sheet.href || new URL(sheet.href, location.href).origin === location.origin;
 
-const matches = (className: string) => (selector: string) =>
-  selector.startsWith(`.${className}`);
+// A longer CSS identifier may continue with an escape or a non-ASCII character.
+const matches = (selector: string, prefix: string) =>
+  selector.startsWith(prefix) &&
+  !/[\w\-\\\u0080-\uFFFF]/.test(selector.charAt(prefix.length));
 
 /**
  * @description 扁平化 CSSRuleList
@@ -55,26 +57,21 @@ const flatten = (
     return isCSSStyleRule(rule) ? [...nestedRules, rule] : nestedRules;
   });
 
-/**
- * @description 解析类名
- * @param className - class name
- * @returns class names
- */
-const parse = (className: string): string[] =>
+const toSelectors = (className: string): string[] =>
   className
-    .split(' ')
-    .map((token) => token.trim())
-    .filter(isNot(isEmptyish));
+    .split(/\s+/)
+    .filter(isNot(isEmptyish))
+    .map((name) => `.${CSS.escape(name)}`);
 
 /**
  * @description 获取样式规则
- * @param classNames - class names
+ * @param selectors - escaped class selectors
  * @param sheets - style sheets
  * @param debug - debug mode
  * @returns CSSStyleRule[]
  */
 const toRules = (
-  classNames: readonly string[],
+  selectors: readonly string[],
   sheets: StyleSheetList,
   debug = false,
 ): CSSStyleRule[] =>
@@ -85,7 +82,7 @@ const toRules = (
       if (debug) console.log(sheet.href, rules);
       if (!rules) return [];
       return flatten(rules, sheet.href).filter(({ selectorText }) =>
-        classNames.some((name) => matches(name)(selectorText)),
+        selectors.some((selector) => matches(selectorText, selector)),
       );
     });
 
@@ -116,18 +113,33 @@ const reduceRules = (
     {} as Target,
   );
 
-const toStyle = (className: string, parent: Element): CSSStyleDeclaration => {
+const resolveRules = (
+  rules: CSSStyleRule[],
+  className: string,
+  parent?: Element,
+): Target => {
+  if (!parent) return reduceRules(rules);
   const { ownerDocument: doc } = parent;
   const probe = doc.createElement('div');
   probe.className = className;
   probe.style.position = 'fixed';
   parent.append(probe);
-  const computed = getComputedStyle(probe);
-  probe.remove();
-  return computed;
+  try {
+    return reduceRules(rules, getComputedStyle(probe));
+  } finally {
+    probe.remove();
+  }
 };
 
-/** 将 Tailwind 类名解析为 motion `variant`（供 `animate` / `initial` 等使用）。 */
+/**
+ * 将 Tailwind 类名解析为 Motion 的动画目标。
+ * @param className 空格分隔的类名。
+ * @param cover 优先于样式规则的目标属性。
+ * @param options 在指定样式表中查找规则，传入 parent 时在其下读取计算样式。
+ * @returns 合并后的动画目标。
+ * @example
+ * toVariant('w-1/2 opacity-50', { opacity: 1 }, { parent: document.body });
+ */
 export const toVariant = (
   className: string,
   cover: Target = {},
@@ -142,8 +154,8 @@ export const toVariant = (
   } = {},
 ): Target =>
   pipe(
-    parse(className),
-    (classNames) => toRules(classNames, sheets, debug),
-    (rules) => reduceRules(rules, parent && toStyle(className, parent)),
+    toSelectors(className),
+    (selectors) => toRules(selectors, sheets, debug),
+    (rules) => resolveRules(rules, className, parent),
     (target) => append(target, cover),
   );

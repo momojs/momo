@@ -13,9 +13,9 @@ React API 兼容基线为 **19.2+**，Hooks 直接使用原生 `useEffectEvent`�
 
 ```bash
 bun add @momots/design@alpha @momots/core@alpha @momots/host@beta
-bun add @base-ui/react @hugeicons/react @hugeicons/core-free-icons
+bun add @base-ui/react@^1.10.0 @hugeicons/react @hugeicons/core-free-icons
 bun add react@^19.2.7 react-dom@^19.2.7
-bun add cn cva date-fns motion remeda@2 tailwindcss type-fest@6.0.3
+bun add cn cva@1.0.0-beta.12 date-fns motion remeda@2 tailwindcss type-fest@6.0.3
 ```
 
 `@momots/core`、`@momots/host`、`@base-ui/react`、`motion`、`react`、`react-dom`、`remeda`、`type-fest`、`cn`、`cva`、`date-fns` 与 Hugeicons 应作为 peer dependencies 由应用侧提供，避免组件库把 React、基础工具、图标或动画运行时重复打进产物。

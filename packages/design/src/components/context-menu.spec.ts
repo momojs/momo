@@ -144,6 +144,75 @@ test('disabled triggers leave the native context menu alone and canceled request
   ]);
 });
 
+test('disabling an open menu releases the backdrop and clears the uncontrolled state', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.menuFixture.context());
+  const target = page.locator('#canvas');
+  await target.click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.evaluate(() => window.menuFixture.context({ disabled: true }));
+  await expect(page.locator('[data-slot="menu-popup"]')).toHaveCount(0);
+  await expect(target).not.toHaveAttribute('aria-controls');
+  await target.click();
+  await page.evaluate(() => window.menuFixture.context());
+  await expect(target).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => window.menuFixture.events)).toEqual([
+    true,
+    false,
+  ]);
+});
+
+test('disabled masks a controlled open menu even if the caller cancels closing', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.menuFixture.context({ open: true }));
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.evaluate(() => {
+    const { context, events } = window.menuFixture;
+    context({
+      open: true,
+      disabled: true,
+      onOpenChange: (next, details) => {
+        events.push(['request', next]);
+        details.cancel();
+      },
+    });
+  });
+  await expect(page.locator('[data-slot="menu-popup"]')).toHaveCount(0);
+  await page.locator('#canvas').click();
+  expect(await page.evaluate(() => window.menuFixture.events)).toEqual([
+    ['request', false],
+  ]);
+  await page.evaluate(() => window.menuFixture.context({ open: true }));
+  await expect(page.getByRole('menu')).toBeVisible();
+});
+
+test('explicit popup names take precedence over the visible title and target', async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    window.menuFixture.context({
+      defaultOpen: true,
+      popupProps: { 'aria-label': 'File actions' },
+    }),
+  );
+  const menu = page.getByRole('menu');
+  await expect(menu).toHaveAccessibleName('File actions');
+  await expect(menu).not.toHaveAttribute('aria-labelledby');
+  await expect(menu.locator('[data-slot="menu-title"]')).toHaveText(
+    'Canvas actions',
+  );
+  await page.evaluate(() =>
+    window.menuFixture.context({
+      popupProps: { 'aria-label': 'File actions', 'aria-labelledby': 'canvas' },
+    }),
+  );
+  await expect(menu).toHaveAccessibleName('Canvas');
+  await page.evaluate(() => window.menuFixture.context());
+  await expect(menu).toHaveAccessibleName('Canvas actions');
+});
+
 test('controlled requests wait for the caller and a hidden title falls back to the target', async ({
   page,
 }) => {
@@ -239,6 +308,59 @@ test('keyboard opens at the target, respects cancellation and keeps the trigger 
 
 test.describe('touch interaction', () => {
   test.use({ hasTouch: true });
+
+  for (const event of ['touchstart', 'touchmove']) {
+    test(`multi-touch during ${event} cancels the pending long press`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.evaluate(() => window.menuFixture.context());
+      const area = page.locator('#canvas');
+      const first = { identifier: 1, clientX: 120, clientY: 100 };
+      const second = { identifier: 2, clientX: 180, clientY: 100 };
+      await area.dispatchEvent('touchstart', { touches: [first] });
+      await page.clock.fastForward(200);
+      await area.dispatchEvent(event, {
+        touches: [first, second],
+        changedTouches: [second],
+      });
+      if (event === 'touchmove')
+        await area.dispatchEvent('touchmove', { touches: [first] });
+      await page.clock.fastForward(650);
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      expect(await page.evaluate(() => window.menuFixture.events)).toEqual([]);
+
+      await area.dispatchEvent('touchend', { touches: [] });
+      await area.dispatchEvent('touchstart', { touches: [first] });
+      await page.clock.fastForward(650);
+      await expect(page.getByRole('menu')).toBeVisible();
+      expect(await page.evaluate(() => window.menuFixture.events)).toEqual([
+        true,
+      ]);
+    });
+  }
+
+  test('disabling invalidates the current press, including after a quick re-enable', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.evaluate(() => window.menuFixture.context());
+    const area = page.locator('#canvas');
+    const touches = [{ identifier: 1, clientX: 120, clientY: 100 }];
+    for (const reenable of [false, true]) {
+      await area.dispatchEvent('touchstart', { touches });
+      await page.evaluate(() => window.menuFixture.context({ disabled: true }));
+      if (reenable) await page.evaluate(() => window.menuFixture.context());
+      await page.clock.fastForward(650);
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await area.dispatchEvent('touchend', { touches: [] });
+      await page.evaluate(() => window.menuFixture.context());
+    }
+    expect(await page.evaluate(() => window.menuFixture.events)).toEqual([]);
+    await area.dispatchEvent('touchstart', { touches });
+    await page.clock.fastForward(650);
+    await expect(page.getByRole('menu')).toBeVisible();
+  });
 
   test('dragging cancels a pending long press and a stationary hold opens the menu', async ({
     page,

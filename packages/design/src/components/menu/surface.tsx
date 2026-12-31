@@ -208,8 +208,10 @@ export function MenuSurface({
       ? { id: slots.title?.id ?? titleId }
       : undefined;
   const labelId =
-    titleAttributes?.id ??
-    (popupProps?.['aria-label'] ? undefined : fallbackLabelId);
+    popupProps?.['aria-labelledby'] ??
+    (popupProps?.['aria-label']
+      ? undefined
+      : (titleAttributes?.id ?? fallbackLabelId));
   const descriptionAttributes =
     showDescription && slots.description !== false
       ? { id: slots.description?.id ?? descriptionId }
@@ -238,13 +240,13 @@ export function MenuSurface({
                 className={asClass('z-50 isolate', positionerClassName)}
               >
                 <BaseMenu.Popup
-                  {...(labelId && {
-                    'aria-labelledby': labelId,
-                  })}
                   {...(descriptionAttributes && {
                     'aria-describedby': descriptionAttributes.id,
                   })}
                   {...popupProps}
+                  {...((labelId || popupProps?.['aria-label']) && {
+                    'aria-labelledby': labelId,
+                  })}
                   data-slot='menu-popup'
                   data-size={size}
                   className={variants.popup({ className })}

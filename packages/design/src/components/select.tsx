@@ -42,7 +42,7 @@ import type { VariantProps } from 'cva';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { isString } from 'remeda';
 
-import { useControllableValue } from '../hooks/index.js';
+import { useControllableValue, useMergedRefs } from '../hooks/index.js';
 import type { HighlightTrigger } from '../hooks/use-highlight.js';
 import {
   useHighlightLayer,
@@ -500,6 +500,8 @@ function OptionItem<T extends ControlValue>({
     ? itemSlot
     : {
         ...itemSlot,
+        disabled: disabled ?? itemSlot.disabled,
+        style: style ?? itemSlot.style,
         className: asClass<SelectItemState>(itemSlot.className, className),
       };
   const triggerProps =
@@ -511,9 +513,7 @@ function OptionItem<T extends ControlValue>({
     ...triggerProps,
     key: `${typeof value}:${String(value)}`,
     value,
-    disabled,
     label: textValue ?? (isString(label) ? label : undefined),
-    style,
     size,
     children: (
       <>
@@ -649,15 +649,16 @@ export function Select<
 
   const internalActionsRef = useRef<SelectRootActions>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const mergedListRef = useMergedRefs(
+    listRef,
+    isReactNode(listConfig) ? undefined : listConfig.ref,
+  );
   const highlightLayer = useHighlightLayer<HTMLElement, HTMLDivElement>(
     listRef,
-    {
-      enabled: highlightItemOnHover,
-    },
   );
+  // Base UI moves DOM focus for both keyboard navigation and enabled hover.
   const highlightTrigger = useHighlightTrigger(highlightLayer, {
-    enabled: highlightItemOnHover,
-    trigger: 'hover',
+    trigger: 'focus',
   });
   const [isOpen = false, setOpen] = useControllableValue({
     value: open,
@@ -682,7 +683,7 @@ export function Select<
           <>
             {render(SelectScrollUp, scrollUpArrowConfig)}
             {render(SelectList, listConfig, {
-              ref: listRef,
+              ref: mergedListRef,
               children: (
                 <>
                   <Highlight

@@ -1,4 +1,6 @@
-import { expect, test } from '../../playwright.fixture';
+import type { SelectRootActions } from '@base-ui/react/select';
+
+import { expect, hoverListItem, test } from '../../playwright.fixture';
 import type { SelectProps } from './select';
 
 for (const slotMode of ['implicit', 'explicit true'] as const) {
@@ -8,7 +10,7 @@ for (const slotMode of ['implicit', 'explicit true'] as const) {
     const result = await page.evaluate(async (slotMode) => {
       const { h, mount, Select, slot, createRef, waitFor } =
         window.designFixture;
-      const actionsRef = createRef<{ unmount: () => void }>();
+      const actionsRef = createRef<SelectRootActions>();
       const options = [
         {
           value: 'apple',
@@ -235,6 +237,101 @@ test('resolves item state and merges slot and option classes', async ({
   expect(result.disabled).not.toContain('data-[disabled]');
 });
 
+test('inherits item disabled and style defaults unless an option overrides them', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () => {
+    const { h, mount, Select, click, waitFor } = window.designFixture;
+    const changes: string[] = [];
+    mount(
+      h(Select<string>, {
+        open: true,
+        item: {
+          disabled: true,
+          style: ({ disabled }) => ({ opacity: disabled ? 0.4 : 1 }),
+        },
+        options: [
+          { value: 'apple', label: 'Apple' },
+          {
+            value: 'banana',
+            label: 'Banana',
+            disabled: false,
+            style: { opacity: 0.8 },
+          },
+        ],
+        onChange: (value) => changes.push(value),
+      }),
+    );
+    await waitFor(
+      () => document.querySelectorAll('[role="option"]').length === 2,
+    );
+    const items = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ];
+    const states = items.map((item) => ({
+      disabled: item.getAttribute('aria-disabled') === 'true',
+      opacity: item.style.opacity,
+    }));
+    for (const item of items) click(item);
+    return { states, changes };
+  });
+  expect(result).toEqual({
+    states: [
+      { disabled: true, opacity: '0.4' },
+      { disabled: false, opacity: '0.8' },
+    ],
+    changes: ['banana'],
+  });
+});
+
+for (const highlightItemOnHover of [true, false]) {
+  test(`keeps the highlight on the focused option with highlightItemOnHover=${highlightItemOnHover}`, async ({
+    page,
+  }) => {
+    await page.evaluate((highlightItemOnHover) => {
+      const { h, mount, Select } = window.designFixture;
+      mount(
+        h(Select<string>, {
+          highlightItemOnHover,
+          defaultValue: 'apple',
+          options: [
+            { value: 'apple', label: 'Apple' },
+            { value: 'banana', label: 'Banana' },
+            { value: 'cherry', label: 'Cherry' },
+          ],
+        }),
+      );
+    }, highlightItemOnHover);
+    const trigger = page.getByRole('combobox');
+    const apple = page.getByRole('option', { name: 'Apple' });
+    const banana = page.getByRole('option', { name: 'Banana' });
+    const cherry = page.getByRole('option', { name: 'Cherry' });
+    const highlight = page.locator('[data-slot="highlight"]');
+    const expectHighlight = async (item: typeof apple) => {
+      await expect(item).toBeFocused();
+      await expect(item).toHaveAttribute('data-highlighted', '');
+      await expect(highlight).toHaveCount(1);
+      await expect
+        .poll(async () => {
+          const box = await item.boundingBox();
+          const layer = await highlight.boundingBox();
+          return box && layer ? Math.abs(box.y - layer.y) : Infinity;
+        })
+        .toBeLessThan(1);
+    };
+    await trigger.press('Space');
+    await expectHighlight(apple);
+    await hoverListItem(banana);
+    await expectHighlight(highlightItemOnHover ? banana : apple);
+    await page.keyboard.press('ArrowDown');
+    await expectHighlight(highlightItemOnHover ? cherry : banana);
+    await page.keyboard.press('Enter');
+    await expect(trigger).toHaveText(
+      highlightItemOnHover ? 'Cherry' : 'Banana',
+    );
+  });
+}
+
 test('composes top-level slot configs, refs and render state', async ({
   page,
 }) => {
@@ -242,6 +339,7 @@ test('composes top-level slot configs, refs and render state', async ({
     const { h, mount, Select, slot, waitFor, createRef } = window.designFixture;
     const triggerRef = createRef<HTMLButtonElement>();
     const popupRef = createRef<HTMLDivElement>();
+    const listRef = createRef<HTMLDivElement>();
     const itemRef = createRef<HTMLDivElement>();
     mount(
       h(Select<string>, {
@@ -279,6 +377,7 @@ test('composes top-level slot configs, refs and render state', async ({
           'data-config': 'list',
           'aria-label': 'Configured list',
           className: 'slot-list',
+          ref: listRef,
         },
         item: {
           'data-config': 'item',
@@ -342,6 +441,7 @@ test('composes top-level slot configs, refs and render state', async ({
       refs: [
         triggerRef.current === slot('select-trigger'),
         popupRef.current === slot('select-popup'),
+        listRef.current === slot('select-list'),
         itemRef.current === slot('select-item'),
       ],
       renderOpen: slot('select-trigger').dataset.renderOpen,
@@ -379,7 +479,7 @@ test('composes top-level slot configs, refs and render state', async ({
     live: 'polite',
     align: 'end',
     indicator: true,
-    refs: [true, true, true],
+    refs: [true, true, true, true],
     renderOpen: 'true',
     renderSelected: 'true',
   });

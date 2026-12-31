@@ -1,7 +1,8 @@
 import { createCn } from 'cn/config';
-import { defineConfig } from 'cva';
+import type { CX } from 'cva';
+import { defineConfig } from 'cva/config';
 
-const onComplete = createCn({
+const mergeClasses: CX = createCn({
   extend: {
     classGroups: {
       // Register the --text-* tokens from themes/semantic.css as font sizes.
@@ -29,6 +30,4 @@ const onComplete = createCn({
   },
 });
 
-export const { cva, cx } = defineConfig({
-  hooks: { onComplete },
-});
+export const { cva, cx } = defineConfig({ cx: mergeClasses });

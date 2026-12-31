@@ -75,6 +75,7 @@ export function Radio({
   const { reduced, transition } = useFeel('snap');
   return (
     <BaseRadio.Root
+      nativeButton
       value={value}
       disabled={disabled}
       required={required}
@@ -133,8 +134,9 @@ export function RadioGroup<T extends ControlValue>({
         }}
         {...props}
       >
-        {options?.map(({ value }) => (
-          <Radio value={value} key={value}>
+        {options?.map(({ value, disabled, textValue, label }) => (
+          <Radio key={value} value={value} disabled={disabled}>
+            <span className='sr-only'>{textValue ?? label ?? value}</span>
             <Indicator isChecked={current === value} />
           </Radio>
         ))}

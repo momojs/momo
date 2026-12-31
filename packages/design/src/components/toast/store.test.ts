@@ -83,4 +83,76 @@ describe('Toast store edge cases', () => {
     await expect(result).resolves.toBe('Saved');
     expect(manager.toasts).toHaveLength(0);
   });
+
+  test('a late success cannot overwrite a new toast with the same id', async () => {
+    const manager = createToastManager();
+    const operation = Promise.withResolvers<string>();
+    const result = manager.promise(operation.promise, {
+      loading: { id: 'save' },
+      success: (title) => ({ title }),
+      error: { title: 'Failed' },
+    });
+    manager.close('save');
+    manager.add({ id: 'save', title: 'Saving again', type: 'loading' });
+    const replacement = manager.getSnapshot();
+    operation.resolve('Saved');
+    await expect(result).resolves.toBe('Saved');
+    expect(manager.getSnapshot()).toBe(replacement);
+  });
+
+  test('closing all invalidates pending tasks even if an id is reused', async () => {
+    const manager = createToastManager();
+    const operation = Promise.withResolvers<void>();
+    const result = manager.promise(operation.promise, {
+      loading: { id: 'save' },
+      success: {},
+      error: () => {
+        throw new Error('Stale resolver');
+      },
+    });
+    manager.close();
+    manager.add({ id: 'save', title: 'Saving again' });
+    const failure = new Error('Offline');
+    operation.reject(failure);
+    await expect(result).rejects.toBe(failure);
+    expect(manager.toasts[0]?.title).toBe('Saving again');
+  });
+
+  test('only the newest promise can settle a shared id, including after progress updates', async () => {
+    const manager = createToastManager();
+    const start = (operation: Promise<string>) =>
+      manager.promise(operation, {
+        loading: { id: 'save' },
+        success: (title) => ({ title }),
+        error: { title: 'Failed' },
+      });
+    const first = Promise.withResolvers<string>();
+    const second = Promise.withResolvers<string>();
+    const old = start(first.promise);
+    const current = start(second.promise);
+    manager.update('save', { title: '50%' });
+    first.resolve('Old');
+    await expect(old).resolves.toBe('Old');
+    expect(manager.toasts[0]?.title).toBe('50%');
+    second.resolve('New');
+    await expect(current).resolves.toBe('New');
+    expect(manager.toasts[0]).toMatchObject({ title: 'New', type: 'success' });
+  });
+
+  test('a resolver that replaces its toast before throwing leaves the replacement intact', async () => {
+    const manager = createToastManager();
+    const failure = new Error('Could not format');
+    await expect(
+      manager.promise(Promise.resolve(), {
+        loading: { id: 'save' },
+        success: () => {
+          manager.close('save');
+          manager.add({ id: 'save', title: 'Saving again' });
+          throw failure;
+        },
+        error: {},
+      }),
+    ).rejects.toBe(failure);
+    expect(manager.toasts[0]?.title).toBe('Saving again');
+  });
 });

@@ -15,6 +15,8 @@ import { useControllableValue } from '../hooks/index.js';
 import { pose, useFeel } from '../motion/index.js';
 import { cva } from '../tailwind/index.js';
 
+const DEFAULT_STEP = 0.01;
+
 // Drag detection & rubber band
 const CLICK_THRESHOLD = 3;
 const DEAD_ZONE = 32;
@@ -81,15 +83,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function decimalsForStep(step: number): number {
-  const value = step.toString();
-  const dot = value.indexOf('.');
-  return dot === -1 ? 0 : value.length - dot - 1;
-}
-
-function roundValue(value: number, step: number): number {
-  const raw = Math.round(value / step) * step;
-  return Number.parseFloat(raw.toFixed(decimalsForStep(step)));
+function decimalPlaces(value: number): number {
+  const [mantissa = '', exponent = '0'] = value.toString().split('e');
+  const [, fraction = ''] = mantissa.split('.');
+  return Math.max(0, fraction.length - Number(exponent));
 }
 
 // Magnetic snap to the nearest decile when within 3.125% of it.
@@ -200,7 +197,7 @@ export type ElasticSliderProps = {
    * Smallest increment.
    * @defaultValue 0.01 */
   step?: number;
-  /** Format the displayed value. Defaults to `value.toFixed(...)` based on `step` */
+  /** Defaults to the precision of the step and range boundaries. */
   formatValue?: (value: number) => string;
 
   className?: string;
@@ -212,7 +209,7 @@ export function Slider({
   label,
   min = 0,
   max = 1,
-  step = 0.01,
+  step: stepProp = DEFAULT_STEP,
   formatValue,
   className,
   ...props
@@ -224,11 +221,33 @@ export function Slider({
     'aria-label': ariaLabel,
   } = props;
 
-  const [currentValue = min, setValue] = useControllableValue({
+  const [current, setValue] = useControllableValue({
     value,
     defaultValue,
     onChange: onValueChange,
   });
+  const currentValue = clamp(current, min, max);
+  const step =
+    Number.isFinite(stepProp) && stepProp > 0 ? stepProp : DEFAULT_STEP;
+  const precision = Math.min(
+    100,
+    Math.max(decimalPlaces(min), decimalPlaces(max), decimalPlaces(step)),
+  );
+  const valueAt = useCallback(
+    (index: number) =>
+      clamp(Number((min + index * step).toFixed(precision)), min, max),
+    [min, max, precision, step],
+  );
+  const wholeSteps = Math.floor((max - min) / step);
+  const discreteSteps = valueAt(wholeSteps) < max ? wholeSteps + 1 : wholeSteps;
+  const snap = useCallback(
+    (target: number) => {
+      const nearest = valueAt(Math.round((target - min) / step));
+      // The last interval may be shorter than a full step.
+      return max - target <= Math.abs(nearest - target) ? max : nearest;
+    },
+    [min, max, step, valueAt],
+  );
 
   const { reduced: shouldReduceMotion, spatial } = useFeel('ui');
   const feedback = useFeel('snap');
@@ -254,11 +273,16 @@ export function Slider({
   const wrapperRectRef = useRef<DOMRect | null>(null);
   const scaleRef = useRef(1);
 
-  const percentage = ((currentValue - min) / (max - min)) * 100;
+  const percentFromValue = useCallback(
+    (nextValue: number) =>
+      max > min ? ((nextValue - min) / (max - min)) * 100 : 0,
+    [min, max],
+  );
+  const percentage = percentFromValue(currentValue);
   const isActive = isInteracting || isHovered;
   const displayValue = formatValue
     ? formatValue(currentValue)
-    : currentValue.toFixed(decimalsForStep(step));
+    : currentValue.toFixed(precision);
 
   const {
     fillWidth,
@@ -301,11 +325,6 @@ export function Slider({
 
       return clamp(min + percent * (max - min), min, max);
     },
-    [min, max],
-  );
-
-  const percentFromValue = useCallback(
-    (nextValue: number) => ((nextValue - min) / (max - min)) * 100,
     [min, max],
   );
 
@@ -376,14 +395,14 @@ export function Slider({
 
       const newValue = positionToValue(event.clientX);
       jumpVisualTo(percentFromValue(newValue));
-      setValue(roundValue(newValue, step));
+      setValue(snap(newValue));
     },
     [
       isInteracting,
       positionToValue,
       percentFromValue,
       setValue,
-      step,
+      snap,
       jumpVisualTo,
       rubberStretch,
       computeRubberStretch,
@@ -399,37 +418,35 @@ export function Slider({
         // Coarse sliders (≤10 positions) snap to the nearest step;
         // continuous sliders keep the decile-magnetic behavior.
         const rawValue = positionToValue(event.clientX);
-        const discreteSteps = (max - min) / step;
-        const snapped =
-          discreteSteps <= 10
-            ? clamp(min + Math.round((rawValue - min) / step) * step, min, max)
-            : snapToDecile(rawValue, min, max);
-
-        setValue(roundValue(snapped, step));
+        const target =
+          discreteSteps <= 10 ? rawValue : snapToDecile(rawValue, min, max);
+        setValue(snap(target));
       }
 
       setIsInteracting(false);
       setIsDragging(false);
       pointerDownPos.current = null;
     },
-    [isInteracting, positionToValue, setValue, min, max, step],
+    [isInteracting, positionToValue, setValue, min, max, discreteSteps, snap],
   );
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       // Shift + Arrow is a Figma-style fast nudge: jumps by 10x the step,
       // independent of the WAI-ARIA Page step (which scales with range).
-      const arrowStep = event.shiftKey ? step * 10 : step;
+      const increment = event.shiftKey ? 10 : 1;
+      const index = Math.round((currentValue - min) / step);
+      const nearest = valueAt(index);
       let next: number | null = null;
 
       switch (event.key) {
         case 'ArrowRight':
         case 'ArrowUp':
-          next = currentValue + arrowStep;
+          next = valueAt(index + increment - (nearest > currentValue ? 1 : 0));
           break;
         case 'ArrowLeft':
         case 'ArrowDown':
-          next = currentValue - arrowStep;
+          next = valueAt(index - increment + (nearest < currentValue ? 1 : 0));
           break;
         case 'Home':
           next = min;
@@ -443,9 +460,9 @@ export function Slider({
 
       event.preventDefault();
       setKeyboardFocusRing(true);
-      setValue(roundValue(clamp(next, min, max), step));
+      setValue(next);
     },
-    [currentValue, min, max, step, setValue],
+    [currentValue, min, max, step, valueAt, setValue],
   );
 
   const handleTrackFocus = useCallback(() => {
@@ -510,8 +527,7 @@ export function Slider({
         ? 0.8
         : 0.5;
 
-  const discreteSteps = (max - min) / step;
-  const hashMarkCount = discreteSteps <= 10 ? discreteSteps - 1 : 9;
+  const hashMarkCount = clamp(discreteSteps - 1, 0, 9);
   const hashMarkPct = (index: number) =>
     discreteSteps <= 10
       ? (((index + 1) * step) / (max - min)) * 100

@@ -66,7 +66,7 @@ const [values, setValues] = useState<string[]>(['react']);
 
 单选清空时 `onChange` 收到 `null`，多选清空时收到 `[]`。多选通过标签展示已选项，可点击移除按钮或使用键盘删除。`defaultValue` 提供非受控初始值；使用 `value` 时由调用方更新它。`multiple` 决定值的类型，切换模式时应重新挂载组件。
 
-`onValueChange(value, details)` 先于 `onChange` 调用；`details.cancel()` 可阻止这次选择及简化回调。`open`、`defaultOpen` 和 `onOpenChange` 管理弹层，取消 `onOpenChange` 同样会阻止开关。`disabled` 禁用交互，`readOnly` 保留可读状态但禁止修改。
+`onValueChange(value, details)` 先于 `onChange` 调用；`details.cancel()` 可阻止这次选择及简化回调。`open`、`defaultOpen` 和 `onOpenChange` 管理弹层，取消 `onOpenChange` 同样会阻止开关。`disabled` 禁用交互，`readOnly` 允许展开并浏览选项，但不能修改选中值。
 
 ## 搜索
 

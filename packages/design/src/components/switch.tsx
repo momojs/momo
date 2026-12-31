@@ -181,7 +181,7 @@ export function Switch({
               setIsPressed(false);
             }}
             onTap={(event, info) => {
-              onTapCancel?.(event, info);
+              onTap?.(event, info);
               setIsPressed(false);
             }}
             {...thumbProps}

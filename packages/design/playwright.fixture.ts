@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
 
 import type {} from './src/components.fixture';
@@ -17,5 +18,18 @@ export const test = base.extend<FixtureOptions>({
     await use(page);
   },
 });
+
+/** Hover a list item with the movement Base UI uses to distinguish scrolling. */
+export async function hoverListItem(item: Locator) {
+  await item.hover();
+  if (test.info().project.use.browserName === 'webkit') {
+    // Playwright WebKit reports zero deltas even when the mouse moved.
+    await item.dispatchEvent('pointermove', {
+      pointerType: 'mouse',
+      movementX: 1,
+    });
+    await item.dispatchEvent('mousemove', { movementX: 1 });
+  }
+}
 
 export { expect };

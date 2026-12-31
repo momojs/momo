@@ -13,9 +13,9 @@ The React API compatibility baseline is **19.2+**; hooks directly use native `us
 
 ```bash
 bun add @momots/design@alpha @momots/core@alpha @momots/host@beta
-bun add @base-ui/react @hugeicons/react @hugeicons/core-free-icons
+bun add @base-ui/react@^1.10.0 @hugeicons/react @hugeicons/core-free-icons
 bun add react@^19.2.7 react-dom@^19.2.7
-bun add cn cva date-fns motion remeda@2 tailwindcss type-fest@6.0.3
+bun add cn cva@1.0.0-beta.12 date-fns motion remeda@2 tailwindcss type-fest@6.0.3
 ```
 
 Applications provide `@momots/core`, `@momots/host`, `@base-ui/react`, `motion`, `react`, `react-dom`, `remeda`, `type-fest`, `cn`, `cva`, `date-fns`, and Hugeicons as peer dependencies, avoiding duplicate React, utilities, icons, or animation runtimes in the library bundle.

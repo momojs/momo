@@ -13,9 +13,9 @@ release requires both `react` and `react-dom` to satisfy `^19.2.7`
 
 ```sh
 bun add @momots/design@alpha @momots/core@alpha @momots/host@beta
-bun add @base-ui/react @hugeicons/core-free-icons @hugeicons/react
+bun add @base-ui/react@^1.10.0 @hugeicons/core-free-icons @hugeicons/react
 bun add react@^19.2.7 react-dom@^19.2.7
-bun add cn cva date-fns motion remeda@2 tailwindcss type-fest@6.0.3
+bun add cn cva@1.0.0-beta.12 date-fns motion remeda@2 tailwindcss type-fest@6.0.3
 ```
 
 `@ncdai/react-wheel-picker`, `morphicons`, and `motion-plus` are installed by

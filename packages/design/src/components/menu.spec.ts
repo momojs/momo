@@ -1,7 +1,24 @@
-import { expect, test } from '../../playwright.fixture';
+import { expect, hoverListItem, test } from '../../playwright.fixture';
 import type {} from './menu-browser.fixture';
 
 test.use({ fixturePath: 'menu' });
+
+test('an explicit popup label overrides both title and Base UI trigger naming', async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    window.menuFixture.basic({
+      title: 'Workspace',
+      popupProps: { 'aria-label': 'File actions' },
+    }),
+  );
+  await page.getByRole('button', { name: 'Actions' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toHaveAccessibleName('File actions');
+  await expect(menu).not.toHaveAttribute('aria-labelledby');
+  await page.evaluate(() => window.menuFixture.basic());
+  await expect(menu).toHaveAccessibleName('Actions');
+});
 
 test('keyboard navigation, typeahead, disabled actions and focus return', async ({
   page,
@@ -156,7 +173,7 @@ test('trigger and item render composition retain refs, handlers and state', asyn
   await expect(trigger).toHaveClass(/composed-trigger/);
   await trigger.click();
   const item = page.getByRole('menuitem', { name: 'Custom' });
-  await item.hover();
+  await hoverListItem(item);
   await expect(item).toHaveAttribute('data-custom-highlighted', 'true');
   await expect(item).toHaveClass(/focused-item/);
   await item.click();
@@ -403,7 +420,7 @@ test('collision handling and long menus stay inside a narrow viewport', async ({
   });
   await page.getByRole('button', { name: 'Actions' }).click();
   await expect(page.getByRole('menu')).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Duplicate' }).hover();
+  await hoverListItem(page.getByRole('menuitem', { name: 'Duplicate' }));
   await expect
     .poll(() => popup.evaluate((node) => node.getAnimations().length))
     .toBe(0);
@@ -593,7 +610,7 @@ test('surface slots compose semantic IDs, elements, callbacks, refs and footer a
   await expectHighlightAligned(content, item);
   const footer = menu.locator('footer[data-slot="menu-footer"]');
   const action = footer.getByRole('menuitem', { name: 'Delete workspace' });
-  await action.hover();
+  await hoverListItem(action);
   await expectHighlightAligned(footer, action);
   await expect(content.locator('[data-slot="menu-highlight"]')).toHaveCount(0);
   expect(await page.evaluate(() => window.menuFixture.events)).toEqual(
@@ -750,7 +767,7 @@ test('item slots preserve state, content, event composition and animated selecti
   });
   await page.getByRole('button', { name: 'Slots' }).click();
   const item = page.getByRole('menuitem', { name: 'Edit Change settings' });
-  await item.hover();
+  await hoverListItem(item);
   await expect(item.locator('[data-slot="menu-item-content"]')).toHaveAttribute(
     'data-focused',
     'true',
@@ -820,7 +837,7 @@ test('one shared highlight follows keyboard and pointer navigation across groups
     (node) => getComputedStyle(node).backgroundColor,
   );
   const danger = page.getByRole('menuitem', { name: 'Delete' });
-  await danger.hover();
+  await hoverListItem(danger);
   await expectHighlightAligned(content, danger);
   await expect(highlight).toHaveAttribute('data-instance', 'original');
   expect(

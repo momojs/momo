@@ -22,6 +22,7 @@ import { Input } from './components/input';
 import { Numeric } from './components/numeric';
 import { PickerDate } from './components/picker-date';
 import { PickerTime } from './components/picker-time';
+import { RadioGroup } from './components/radio';
 import { Rating } from './components/rating';
 import {
   Section,
@@ -34,10 +35,13 @@ import {
 } from './components/section';
 import { Select } from './components/select';
 import { Skeleton, SkeletonReveal, SkeletonText } from './components/skeleton';
+import { Slider } from './components/slider';
+import { Switch } from './components/switch';
 import { TweenNumber } from './components/tween-number';
 import type { ControlOptions } from './hooks/use-controllable-value';
 import { useControllableValue } from './hooks/use-controllable-value';
 import { useMemoize } from './hooks/use-memoize';
+import { toVariant } from './tailwind/cv';
 
 const root = createRoot(document.getElementById('root')!);
 const media = '(prefers-reduced-motion: reduce)';
@@ -149,6 +153,7 @@ const api = {
   Numeric,
   PickerDate,
   PickerTime,
+  RadioGroup,
   Rating,
   Section,
   SectionContent,
@@ -161,8 +166,11 @@ const api = {
   Skeleton,
   SkeletonReveal,
   SkeletonText,
+  Slider,
+  Switch,
   TweenNumber,
   SelectParts,
+  toVariant,
   useControllableValue,
   useMemoize,
 };

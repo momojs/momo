@@ -1,6 +1,12 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { ContextMenu as BaseContextMenu } from '@base-ui/react/context-menu';
 import { createChangeEventDetails } from '@base-ui/react/internals/createBaseUIEventDetails';
@@ -68,11 +74,12 @@ export function ContextMenu({
   popupProps,
   ...surface
 }: ContextMenuProps) {
-  const [isOpen, setOpen] = useControllableValue({
+  const [requestedOpen, setOpen] = useControllableValue({
     value: open,
-    defaultValue: defaultOpen,
+    defaultValue: defaultOpen && !disabled,
     onChange,
   });
+  const isOpen = requestedOpen && !disabled;
   const id = useId();
   const slots = asContentSlots<{ trigger: BaseContextMenu.Trigger.Props }>({
     trigger: { ...triggerProps, render: trigger },
@@ -84,17 +91,41 @@ export function ContextMenu({
   const ref = useMergedRefs(triggerRef, target.ref);
   // Base UI supplies a virtual pointer anchor only for right clicks and long presses.
   const [anchorToTrigger, setAnchorToTrigger] = useState(true);
+  const longPressCanceled = useRef(false);
 
   function handleOpenChange(
     next: boolean,
     details: BaseContextMenu.Root.ChangeEventDetails,
   ) {
+    if (
+      next &&
+      (disabled ||
+        (details.event.type === 'touchstart' && longPressCanceled.current))
+    ) {
+      details.cancel();
+      return;
+    }
     onOpenChange?.(next, details);
     if (!details.isCanceled) {
       if (next) setAnchorToTrigger(details.event.type === 'keydown');
       setOpen(next);
     }
   }
+
+  const closeOnDisable = useEffectEvent(() => {
+    if (requestedOpen) {
+      handleOpenChange(false, createChangeEventDetails('imperative-action'));
+    }
+  });
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (disabled) {
+      // Toggling disabled alone does not clear Base UI's pending touch timer.
+      longPressCanceled.current = true;
+      if (wasOpen.current) closeOnDisable();
+    }
+    wasOpen.current = isOpen;
+  }, [disabled, isOpen]);
 
   return (
     <SizeContext.Provider value={size}>
@@ -117,6 +148,11 @@ export function ContextMenu({
           ref={ref}
           data-slot='context-menu-trigger'
           className={triggerClassName}
+          onTouchStart={(event) => {
+            target.onTouchStart?.(event);
+            if (!disabled && event.touches.length === 1)
+              longPressCanceled.current = false;
+          }}
           onKeyDown={(event) => {
             target.onKeyDown?.(event);
             if (

@@ -66,7 +66,7 @@ const [values, setValues] = useState<string[]>(['react']);
 
 Clearing sends `null` to `onChange` for single selection and `[]` for multiple selection. Multi-select chips can be removed with their buttons or the keyboard. `defaultValue` initializes uncontrolled state; callers update controlled `value`. `multiple` determines the value type; remount when changing modes.
 
-`onValueChange(value, details)` runs before `onChange`; `details.cancel()` prevents both selection and the simplified callback. `open`, `defaultOpen`, and `onOpenChange` manage the popup; canceling `onOpenChange` prevents toggling. `disabled` disables interaction; `readOnly` keeps content readable but prevents changes.
+`onValueChange(value, details)` runs before `onChange`; `details.cancel()` prevents both selection and the simplified callback. `open`, `defaultOpen`, and `onOpenChange` manage the popup; canceling `onOpenChange` prevents toggling. `disabled` disables interaction. With `readOnly`, users can open the popup and browse options but cannot change the selection.
 
 ## Search
 

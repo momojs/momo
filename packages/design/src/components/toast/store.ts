@@ -95,6 +95,7 @@ export function createToastManager<
 >(): ToastManager<Data> {
   let snapshot: readonly ToastObject<Data>[] = [];
   const listeners = new Set<() => void>();
+  const pending = new Map<string, symbol>();
   const emit = () => {
     for (const listener of listeners) listener();
   };
@@ -114,20 +115,28 @@ export function createToastManager<
   // Resolver/subscriber failures are presentation errors, never operation errors.
   const settle = <Value>(
     id: string,
+    task: symbol,
     resolver: ToastPromiseResolver<Value, Data>,
     value: Value,
     type: 'success' | 'danger',
   ) => {
+    const current = () => pending.get(id) === task;
+    if (!current()) return;
     try {
       const outcome = realize(resolver, value);
-      manager.update(id, {
-        ...outcome,
-        type: outcome.type ?? type,
-        timeout: outcome.timeout,
-      });
+      // A resolver or subscriber can synchronously close and reuse this id.
+      if (current()) {
+        manager.update(id, {
+          ...outcome,
+          type: outcome.type ?? type,
+          timeout: outcome.timeout,
+        });
+      }
     } catch (error) {
-      manager.close(id);
+      if (current()) manager.close(id);
       throw error;
+    } finally {
+      if (current()) pending.delete(id);
     }
   };
 
@@ -159,6 +168,7 @@ export function createToastManager<
           ? snapshot.filter((toast) => toast.id === id)
           : [...snapshot];
       if (removed.length === 0) return;
+      for (const toast of removed) pending.delete(toast.id);
       snapshot =
         id !== undefined ? snapshot.filter((toast) => toast.id !== id) : [];
       emit();
@@ -168,9 +178,13 @@ export function createToastManager<
       value: Realizable<PromiseLike<Value>>,
       options: ToastPromiseOptions<Value, Data>,
     ) {
-      const loading = options.loading;
-      const id = manager.add({
+      const { loading } = options;
+      const id = loading.id ?? createToastId();
+      const task = Symbol();
+      pending.set(id, task);
+      manager.add({
         ...loading,
+        id,
         type: loading.type ?? 'loading',
         timeout: loading.timeout ?? 0,
       });
@@ -179,10 +193,10 @@ export function createToastManager<
       try {
         result = await realize(value);
       } catch (error) {
-        settle(id, options.error, error, 'danger');
+        settle(id, task, options.error, error, 'danger');
         throw error;
       }
-      settle(id, options.success, result, 'success');
+      settle(id, task, options.success, result, 'success');
       return result;
     },
     subscribe(listener) {
