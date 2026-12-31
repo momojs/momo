@@ -56,6 +56,7 @@ import type {
   SlotBaseConfig,
 } from '../shared/index.js';
 import { asClass, asData, isReactNode, render } from '../shared/index.js';
+import { itemLayout, optionLayout } from '../shared/item-layout.js';
 import { cva } from '../tailwind/index.js';
 import { Highlight } from './highlight.js';
 
@@ -138,7 +139,10 @@ const variants = {
     base: 'relative max-h-[inherit] overflow-y-auto overscroll-contain p-0.5',
   }),
   item: cva({
-    base: 'relative z-1 grid min-h-8 cursor-default select-none grid-cols-[--spacing(4)_minmax(0,1fr)_fit-content(40%)_--spacing(4)] items-center gap-momo-xs rounded-momo-sm px-momo-sm py-1.5 text-start text-momo-body-sm text-momo-fg-default outline-none transition-colors [&_svg]:size-4',
+    base: [
+      itemLayout.row,
+      'min-h-8 py-1.5 text-momo-body-sm text-momo-fg-default [&_svg]:size-4',
+    ],
     variants: {
       size: {
         sm: 'min-h-7 py-1 text-xs',
@@ -156,10 +160,10 @@ const variants = {
     },
   }),
   itemIndicator: cva({
-    base: 'col-start-4 row-start-1 grid size-4 place-items-center text-momo-fg-brand',
+    base: [itemLayout.indicator, 'text-momo-fg-brand'],
   }),
   itemText: cva({
-    base: 'col-start-2 row-start-1 min-w-0 truncate',
+    base: optionLayout.text,
   }),
   scrollArrow: cva({
     base: 'flex h-6 items-center justify-center rounded-momo-sm bg-momo-bg-overlay text-momo-fg-muted',
@@ -521,17 +525,14 @@ function OptionItem<T extends ControlValue>({
           <span
             {...asData('select-item-icon')}
             aria-hidden
-            className='col-start-1 row-start-1 grid size-4 place-items-center text-momo-fg-muted'
+            className={optionLayout.icon}
           >
             {icon}
           </span>
         )}
         {render(SelectItemText, itemTextConfig, label ?? value)}
         {hasContent(extra) && (
-          <span
-            {...asData('select-item-extra')}
-            className='col-start-3 row-start-1 min-w-0 truncate text-momo-caption text-momo-fg-muted'
-          >
+          <span {...asData('select-item-extra')} className={optionLayout.extra}>
             {extra}
           </span>
         )}

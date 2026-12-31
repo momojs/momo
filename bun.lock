@@ -31,7 +31,7 @@
     },
     "packages/design": {
       "name": "@momots/design",
-      "version": "0.1.0-alpha.4",
+      "version": "0.1.0-alpha.5",
       "dependencies": {
         "@ncdai/react-wheel-picker": "^1.2.2",
         "morphicons": "^1.7.1",

@@ -2,7 +2,7 @@
 
 React 19.2+ interface primitives built with Base UI, Motion, and Tailwind CSS v4.
 
-Current release: `0.1.0-alpha.4` (`alpha` tag). APIs may change between
+Version `0.1.0-alpha.5` uses the `alpha` tag. APIs may change between
 prereleases.
 
 ## Install

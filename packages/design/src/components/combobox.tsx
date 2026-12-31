@@ -43,6 +43,7 @@ import type { ContentSlotConfig, ContentSlotProps } from '../shared/content.js';
 import { asContentSlots, hasContent, toSlotProps } from '../shared/content.js';
 import type { ControlOption, ControlSize } from '../shared/index.js';
 import { asClass } from '../shared/index.js';
+import { itemLayout, optionLayout } from '../shared/item-layout.js';
 import { cva } from '../tailwind/index.js';
 import { Highlight } from './highlight.js';
 import { Icon } from './icon.js';
@@ -80,7 +81,7 @@ const variants = {
     base: 'px-momo-md py-momo-sm text-momo-body-sm text-momo-fg-muted empty:p-0',
   }),
   item: cva({
-    base: 'relative z-1 grid cursor-default select-none grid-cols-[--spacing(4)_minmax(0,1fr)_fit-content(40%)_--spacing(4)] items-center gap-momo-xs rounded-momo-sm px-momo-sm py-momo-xs text-start outline-none transition-colors',
+    base: [itemLayout.row, 'py-momo-xs'],
     variants: {
       size: {
         sm: 'min-h-7 text-xs',
@@ -91,7 +92,7 @@ const variants = {
     },
   }),
   itemIndicator: cva({
-    base: 'col-start-4 row-start-1 grid size-4 place-items-center',
+    base: itemLayout.indicator,
     variants: {
       selected: { true: 'text-momo-fg-brand', false: 'invisible' },
     },
@@ -228,7 +229,7 @@ function ComboboxOption<T extends string | number>({
       {renderOption ? (
         <div
           data-slot='combobox-item-content'
-          className='col-span-3 col-start-1 row-start-1 min-w-0'
+          className={itemLayout.customContent}
         >
           {renderOption(option)}
         </div>
@@ -238,21 +239,18 @@ function ComboboxOption<T extends string | number>({
             <span
               data-slot='combobox-item-icon'
               aria-hidden
-              className='col-start-1 row-start-1 grid size-4 place-items-center text-momo-fg-muted'
+              className={optionLayout.icon}
             >
               {option.icon}
             </span>
           )}
-          <span
-            data-slot='combobox-item-text'
-            className='col-start-2 row-start-1 min-w-0 truncate'
-          >
+          <span data-slot='combobox-item-text' className={optionLayout.text}>
             {option.label ?? value}
           </span>
           {hasContent(option.extra) && (
             <span
               data-slot='combobox-item-extra'
-              className='col-start-3 row-start-1 min-w-0 truncate text-momo-caption text-momo-fg-muted'
+              className={optionLayout.extra}
             >
               {option.extra}
             </span>
