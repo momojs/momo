@@ -11,19 +11,26 @@ export type DriveContextSnap<T = unknown> = Pick<
   'api' | 'url' | 'path' | 'req' | 'res' | 'data' | 'query' | 'json'
 >;
 
-/** repeat 的继续策略。 */
-export interface DriveRepeatPolicy<T = unknown> {
+/**
+ * 在解析响应正文前决定是否重发请求。
+ *
+ * @example
+ * const policy: DriveRepeatPolicy = {
+ *   eligible: (attempt, { res }) => attempt < 3 && res.status === 503,
+ * };
+ */
+export interface DriveRepeatPolicy {
   /** 是否继续发送；快照包含当前响应的元数据。 */
   eligible?: (
     attempt: number,
-    context: DriveContextSnap<T>,
+    context: DriveContextSnap,
   ) => boolean | Promise<boolean>;
 
   /** 下一次发送前等待多久；与 eligible 接收同一份快照。 */
-  delay?: Realizable<number, [number, DriveContextSnap<T>]>;
+  delay?: Realizable<number, [number, DriveContextSnap]>;
 
   /** 继续发送前执行的副作用。 */
-  effect?: (attempt: number, context: DriveContext<T>) => void | Promise<void>;
+  effect?: (attempt: number, context: DriveContext) => void | Promise<void>;
 }
 
 export type DrivePredicate = (snap: DriveContextSnap) => boolean;
@@ -86,6 +93,21 @@ export type DriveParser = <T>(
 ) => Promise<void>;
 
 /**
+ * 在请求编码后、首次发送前执行一次。异步准备工作应监听 `context.req.signal`。
+ *
+ * @param context 包含已合并查询参数的 api 和已编码的 req。
+ * @returns 完成后继续发送。抛出异常或返回拒绝的 Promise 会终止请求。
+ * @example
+ * const prepare: DrivePrepare = async ({ api, req }) => {
+ *   req.headers.set('X-Signature', await sign(api, req));
+ * };
+ * const drive = new Drive({ prepare });
+ */
+export interface DrivePrepare {
+  (context: DriveContext): void | Promise<void>;
+}
+
+/**
  * 发送一次请求并返回 Response。
  * 装饰器接收内层 transport，可在调用前后读写上下文，例如重试或附加 CSRF token。
  *
@@ -108,22 +130,6 @@ export interface DriveDataStringify {
   ): string;
 }
 
-/** prepare 阶段中间件工厂：在请求编码后设置 timeout 等发送前约束。 */
-export type DriveStagePrepare = <T>(options: {
-  timeout?: number;
-}) => DriveMiddleware<T>;
-
-/** send 阶段中间件工厂：调用 transport 并写入响应元数据。 */
-export type DriveStageSend = <T>(options: {
-  transport: DriveTransport;
-}) => DriveMiddleware<T>;
-
-/** receive 阶段中间件工厂：解析响应体。 */
-export type DriveStageReceive = <T>(options: {
-  parse: DriveBodyParse<T>;
-  receiver?: DriveReceiver<T>;
-}) => DriveMiddleware<T>;
-
 /** Drive 参数：中间件条目数组速写，或完整配置对象。 */
 export type DriveParams = {
   /** 注册的中间件条目（带匹配模式）。 */
@@ -134,14 +140,10 @@ export type DriveParams = {
   parser?: DriveParser;
   /** JSON 序列化函数，默认 JSON.stringify。 */
   stringifier?: DriveDataStringify;
+  /** 在编码后、首次发送前执行，单次请求配置优先。 */
+  prepare?: DrivePrepare;
   /** 发送实现，默认 sender()。 */
   transport?: DriveTransport;
-  /** 请求阶段实现。 */
-  stages?: {
-    send?: DriveStageSend;
-    prepare?: DriveStagePrepare;
-    receive?: DriveStageReceive;
-  };
 };
 
 /** Drive 构造参数 */
@@ -149,7 +151,7 @@ export type DriveConstructorParams = DriveMiddlewareEntry[] | DriveParams;
 
 /** 单次请求的扩展选项。 */
 export type ExtraOptions<T> = {
-  /** 默认 prepare 在编码后向 req.signal 合并超时取消；自定义扩展需自行观察 signal。 */
+  /** 编码后开始计时，覆盖 prepare、发送与解析。异步扩展需自行观察 req.signal。 */
   timeout?: number;
   /** 单次请求的扩展中间件。 */
   middlewares?: DriveMiddleware<T>[];
@@ -157,7 +159,7 @@ export type ExtraOptions<T> = {
   parser?: DriveBodyParse<T>;
   /** 下载进度回调。 */
   receiver?: DriveReceiver<T>;
-} & Pick<DriveParams, 'stringifier' | 'transport' | 'stages'>;
+} & Pick<DriveParams, 'stringifier' | 'prepare' | 'transport'>;
 
 export type DriveRequest = {
   id?: string;
@@ -201,7 +203,7 @@ export type DriveMethodOptions<T> = DriveOpts<T> & {
 /** 首个参数：请求地址或对象式完整选项。 */
 export type DriveTarget<T> = string | DriveMethodOptions<T>;
 
-/** 请求完成后的响应对象（`send` + `receive` 阶段已写入）。 */
+/** 请求完成后的响应对象。 */
 export type DriveFetchedResponse<T> = {
   type?: string;
   /** Content-Type 声明的字符集。默认解析器按 UTF-8 读取文本和 JSON。 */

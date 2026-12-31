@@ -106,7 +106,7 @@ Drive 本身不做这项判断。若不同接口的错误语义不同，分别�
 
 ## 为单次请求设置超时和主动取消
 
-`timeout` 为默认 Fetch 增加超时取消，调用方的 signal 保留业务主动取消能力：
+设置 `timeout` 后，调用方仍可通过自己的 `AbortController` 提前取消请求。
 
 ```ts
 const controller = new AbortController();
@@ -124,9 +124,8 @@ cancelButton.addEventListener("click", () => {
 const report = await request;
 ```
 
-默认 prepare 在编码后把 timeout 取消合并到 `req.signal`。这是协作式取消：自定义扩展
-必须自行观察 signal；它也不包含编码、外层中间件自身的工作或返回后的流消费。流交给
-调用方之后，应继续使用自己的 signal 管理下载生命周期。
+Drive 在编码后合并超时信号与调用方的 `signal`。计时范围从 `prepare` 到 `parser` 结束。
+自定义异步操作应观察 `req.signal`。`request()` 返回后，下载仍可通过调用方的信号取消。
 
 ## 下载大文件并显示进度
 

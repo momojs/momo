@@ -149,7 +149,7 @@ export const drive = new Drive()
 
 | 需求 | 达成方式 | 继续阅读 |
 | --- | --- | --- |
-| 为默认 Fetch 增加超时取消，或允许用户主动取消 | `timeout` 配合调用方 `AbortSignal` | [超时与取消](/docs/drive/examples#为单次请求设置超时和主动取消) |
+| 设置请求超时或允许用户主动取消 | `timeout` 配合调用方 `AbortSignal` | [超时与取消](/docs/drive/examples#为单次请求设置超时和主动取消) |
 | 下载大文件并观察进度 | `request()`、`receiver` 与返回的 stream | [流式下载](/docs/drive/examples#下载大文件并显示进度) |
 | 统一解释 HTTP 状态 | 在明确的服务边界添加中间件 | [状态错误](/docs/drive/examples#统一-http-状态错误) |
 | 解析服务特有的响应 envelope | 为该边界提供 parser | [自定义 parser](/docs/drive/examples#自定义-rpc-响应解析) |

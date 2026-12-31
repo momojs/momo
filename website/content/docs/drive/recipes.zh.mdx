@@ -124,9 +124,8 @@ const api = new Drive({
 示例使用独立 Fetch 获取 token。应用也可以从自己的会话状态或共享 Promise 中读取，
 缓存、并发合并和刷新时机由应用管理。token 函数不要递归调用这个客户端的受保护接口。
 
-`signal` 是默认 prepare 合并主动取消与 timeout 后的信号。异步获取过程应观察它；若
-Promise 忽略 signal，取消不会强制结束这个 Promise，但它完成后也不会继续发送请求。
-Promise 拒绝时保留原始错误。
+`signal` 来自 `req.signal`，包含调用方的取消信号和已配置的超时信号。异步获取 token 时
+请观察它。若获取过程忽略取消，Drive 会等待它结束，但不会继续发送请求。获取失败时保留原始错误。
 
 ### 发送规则
 
@@ -138,7 +137,7 @@ Promise 拒绝时保留原始错误。
 | token 为 `null`、`undefined`、空字符串或纯空白 | 抛出 `CsrfTokenMissingError`，已有同名 header 也不能绕过 |
 | 受保护请求，或安全方法上已显式传入配置的 token header | 强制 `redirect: 'error'`，不会自动跟随重定向 |
 | 需要携带 token 但配置 `mode: 'no-cors'` | 发送前抛出 `TypeError` |
-| transport 执行时请求 method 缺失 | 发送前抛出 `TypeError`（`CSRF transport requires a resolved request method`）；Drive 的编码步骤总会确定 method，自定义 prepare 也不例外 |
+| `prepare` 等回调删除了 `req.method` | 发送前抛出 `TypeError`（`CSRF transport requires a resolved request method`） |
 | 服务端返回 403 等状态 | 正常进入 Drive 的解析流程，由应用决定如何处理 |
 
 `csrf()` 根据发送时的 `context.api` 校验目标，因此外层中间件改写的地址也会接受检查。
@@ -152,7 +151,6 @@ Promise 拒绝时保留原始错误。
 
 ### 与其他配置组合
 
-普通 middleware、parser、receiver、主动取消和默认 timeout 仍按 Drive 的约定工作。
 `credentials` 沿用请求配置；跨来源 cookie 请求所需的 credentials 与服务端 CORS
 配置由应用决定。
 

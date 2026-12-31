@@ -124,9 +124,9 @@ const api = new Drive({
 The example uses a separate Fetch call to obtain the token. Applications may read their own session state or shared Promise instead;
 caching, deduplication, and refresh timing belong to the application. Do not recursively call this client's protected endpoints from the token function.
 
-`signal` is the signal formed by default prepare from manual cancellation and timeout. Observe it during asynchronous acquisition; if a
-Promise ignores the signal, cancellation cannot force it to settle, but sending will still stop after it finishes.
-Promise rejection preserves the original error.
+The token callback receives `req.signal`, which combines caller cancellation and any configured timeout.
+Pass it to asynchronous token retrieval. If retrieval ignores cancellation, Drive waits for it to settle
+but skips sending the request. A rejected token lookup preserves the original error.
 
 ### Sending rules
 
@@ -138,7 +138,7 @@ Promise rejection preserves the original error.
 | Token is `null`, `undefined`, empty, or whitespace-only | Throw `CsrfTokenMissingError`; an existing matching header cannot bypass this |
 | Protected request, or safe method with the configured token header already set | Force `redirect: 'error'`; do not follow redirects automatically |
 | Token required with `mode: 'no-cors'` | Throw `TypeError` before sending |
-| Request method is missing when the transport runs | Throw `TypeError` (`CSRF transport requires a resolved request method`) before sending; Drive's encoding always resolves the method, even with custom prepare |
+| `prepare` or another callback removed `req.method` | Throw `TypeError` (`CSRF transport requires a resolved request method`) before sending |
 | Server returns a status such as 403 | Continue normal Drive parsing; application decides how to handle it |
 
 `csrf()` validates the destination using `context.api` at send time, including any changes made by
@@ -152,7 +152,6 @@ that header retain their redirect setting. See Fetch redirect rules in
 
 ### Combining with other configuration
 
-Ordinary middleware, parsers, receivers, manual cancellation, and default timeouts still follow Drive's contracts.
 `credentials` follows request configuration; applications choose credentials and server CORS
 configuration for cross-origin cookie requests.
 

@@ -2,6 +2,7 @@ import { optional, TimeoutError } from '@momots/core';
 import { isArray, isObjectType, once } from 'remeda';
 
 import { DriveContext } from './context.js';
+import { aborted } from './error.js';
 import { isBodiless } from './guard/is-bodiless.js';
 import { isTimeout } from './guard/is-timeout.js';
 import { parser } from './parser.js';
@@ -16,13 +17,12 @@ import type {
   DriveMethodOptions,
   DriveMiddleware,
   DriveMiddlewareEntry,
+  DriveNext,
   DriveOpts,
   DriveParams,
   DriveParser,
   DrivePattern,
-  DriveStagePrepare,
-  DriveStageReceive,
-  DriveStageSend,
+  DrivePrepare,
   DriveTarget,
   DriveTransport,
 } from './types.js';
@@ -59,13 +59,22 @@ function toParams(arg: DriveConstructorParams): DriveParams {
   return isArray(arg) ? { middlewares: arg } : arg;
 }
 
+/** 避免旧版自定义发送逻辑被静默忽略，意外发出真实请求。 */
+function assertNoStages(options: object): void {
+  if ('stages' in options) {
+    throw new TypeError(
+      'Drive no longer supports stages. Use prepare, transport, or parser',
+    );
+  }
+}
+
 function assertFetched<T>(
   context: DriveContext<T>,
 ): asserts context is DriveFetchedContext<T> {
   const { raw, headers, status } = context.res;
   if (!raw || !headers || typeof status !== 'number') {
     throw new TypeError(
-      'Drive send stage must set res.raw, res.status, and res.headers',
+      'Drive response requires res.raw, res.status, and res.headers',
     );
   }
 }
@@ -74,20 +83,6 @@ function assertBodyOnly(options: { receiver?: unknown }): void {
   if (options.receiver !== undefined) {
     throw new TypeError('Drive receiver requires request()');
   }
-}
-
-function fetchedBoundary<T>(): DriveMiddleware<T> {
-  return async (context, next) => {
-    assertFetched(context);
-    await next();
-  };
-}
-
-function encoding<T>(stringify: DriveDataStringify): DriveMiddleware<T> {
-  return async (context, next) => {
-    encode(context, stringify);
-    await next();
-  };
 }
 
 function cancelUnreachableBody<T>(
@@ -129,41 +124,26 @@ function extractBody<T>(context: DriveFetchedContext<T>): T {
   return context.res.body as T;
 }
 
-const prepare: DriveStagePrepare =
-  ({ timeout }) =>
-  async (ctx, next) => {
-    if (isTimeout(timeout)) {
-      const controller = new AbortController();
-      ctx.req.signal = combined(ctx, controller);
-      const timer = setTimeout(() => {
-        controller.abort(new TimeoutError(timeout));
-      }, timeout);
-      try {
-        await next();
-      } finally {
-        clearTimeout(timer);
-      }
-    } else {
-      await next();
+async function withTimeout(
+  context: DriveContext,
+  timeout: number | undefined,
+  run: DriveNext,
+): Promise<void> {
+  if (isTimeout(timeout)) {
+    const controller = new AbortController();
+    context.req.signal = combined(context, controller);
+    const timer = setTimeout(() => {
+      controller.abort(new TimeoutError(timeout));
+    }, timeout);
+    try {
+      await run();
+    } finally {
+      clearTimeout(timer);
     }
-  };
-
-const send: DriveStageSend =
-  ({ transport }) =>
-  async (ctx, next) => {
-    const response = await transport(ctx);
-    ctx.res.raw = response;
-    ctx.decode(response);
-    await next();
-  };
-
-const receive: DriveStageReceive =
-  ({ parse, receiver }) =>
-  async (ctx, next) => {
-    assertFetched(ctx);
-    await parse(ctx.res.raw, ctx, optional({ receiver }));
-    await next();
-  };
+  } else {
+    await run();
+  }
+}
 
 type DriveArgs<T> =
   | [options: DriveMethodOptions<T>]
@@ -180,11 +160,7 @@ export class Drive implements DriveHttp {
 
   private readonly transport: DriveTransport;
 
-  private readonly prepare: DriveStagePrepare;
-
-  private readonly send: DriveStageSend;
-
-  private readonly receive: DriveStageReceive;
+  private readonly prepare: DrivePrepare | undefined;
 
   declare get: DriveHttp['get'];
   declare put: DriveHttp['put'];
@@ -209,9 +185,10 @@ export class Drive implements DriveHttp {
   }
 
   constructor(opts: DriveConstructorParams = {}) {
+    assertNoStages(opts);
     const {
       stamp,
-      stages = {},
+      prepare,
       middlewares = [],
       parser: parse = parser,
       transport = sender(),
@@ -223,9 +200,7 @@ export class Drive implements DriveHttp {
     this.transport = transport;
     this.stringifier = stringifier;
     this.middlewares = [...middlewares];
-    this.prepare = stages.prepare ?? prepare;
-    this.send = stages.send ?? send;
-    this.receive = stages.receive ?? receive;
+    this.prepare = prepare;
 
     this.derived();
   }
@@ -238,29 +213,24 @@ export class Drive implements DriveHttp {
     return this;
   };
 
-  public request = async <T>({
-    api,
-    data,
-    timeout,
-    receiver,
-    stages = {},
-    middlewares = [],
-    parser = this.parser,
-    transport = this.transport,
-    stringifier = this.stringifier,
-    ...rest
-  }: DriveOpts<T>) => {
+  public request = async <T>(options: DriveOpts<T>) => {
+    assertNoStages(options);
     const {
+      api,
+      timeout,
+      receiver,
+      middlewares = [],
       prepare = this.prepare,
-      send = this.send,
-      receive = this.receive, //
-    } = stages;
+      parser = this.parser,
+      transport = this.transport,
+      stringifier = this.stringifier,
+      ...rest
+    } = options;
 
     const context = new DriveContext<T>(
       api,
       optional({
         ...rest,
-        data,
         id: this.stamp?.(),
       }),
     );
@@ -271,18 +241,24 @@ export class Drive implements DriveHttp {
       once(() => context.toSnap()),
     );
 
-    const composed = compose<DriveContext<T>>([
-      ...matched,
-      ...middlewares,
-      encoding(stringifier),
-      prepare(optional({ timeout })),
-      send({ transport }),
-      fetchedBoundary(),
-      receive(optional({ parse: parser, receiver })),
-    ]);
+    const composed = compose<DriveContext<T>>([...matched, ...middlewares]);
+    const send = async () => {
+      if (prepare) {
+        aborted(context.req.signal, 'throw');
+        await prepare(context);
+      }
+      aborted(context.req.signal, 'throw');
+      const response = await transport(context);
+      context.res.raw = response;
+      context.decode(response);
+      await parser(response, context, optional({ receiver }));
+    };
 
     try {
-      await composed(context);
+      await composed(context, () => {
+        encode(context, stringifier);
+        return withTimeout(context, timeout, send);
+      });
       assertFetched(context);
     } catch (error) {
       cancelUnreachableBody(context, error);

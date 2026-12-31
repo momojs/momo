@@ -11,7 +11,7 @@ import {
 import type { DriveTransport } from '../index';
 import { Drive, DriveContext, repeat, sender } from '../index';
 
-/** 记录内层 transport 返回的原始响应；快照中的 res.raw 是克隆。 */
+/** 记录内层 transport 每次返回的原始响应。 */
 function recorded(responses: Response[]): DriveTransport {
   const inner = sender();
   return async (context) => {
@@ -118,6 +118,24 @@ describe('repeat transport', () => {
     expect(fixture.calls).toBe(3);
     expect(attempts).toEqual([1, 2, 3]);
     expect(body).toEqual({ attempt: 3 });
+  });
+
+  test('prepares the encoded request once across all attempts', async () => {
+    const fixture = respond((attempt, request) =>
+      Response.json({ attempt, trace: request.headers.get('X-Trace') }),
+    );
+    const prepare = mock(({ req }: DriveContext) => {
+      req.headers.set('X-Trace', 'prepared');
+    });
+    const drive = new Drive({
+      prepare,
+      transport: repeat({ eligible: (attempt) => attempt < 2 }),
+    });
+
+    const body = await drive.get(fixture.url);
+
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(body).toEqual({ attempt: 2, trace: 'prepared' });
   });
 
   test('provides the encoded request snapshot to eligible', async () => {

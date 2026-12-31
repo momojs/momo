@@ -25,11 +25,9 @@ export type {
   DrivePattern,
   DrivePayload,
   DrivePredicate,
+  DrivePrepare,
   DriveReceiver,
   DriveRepeatPolicy,
   DriveRequest,
-  DriveStagePrepare,
-  DriveStageReceive,
-  DriveStageSend,
   DriveTransport,
 } from './types.js';

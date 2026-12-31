@@ -23,6 +23,7 @@ import {
   parser,
   repeat,
   sender,
+  type DrivePrepare,
   type DriveTransport,
   type SendFetcher,
 } from "@momots/drive";
@@ -91,13 +92,11 @@ middleware.
 | `stamp` | `() => string` | Optional; generate `req.id` when configured; omitted by default |
 | `parser` | `DriveParser` | Response parser; defaults to `parser` |
 | `stringifier` | `DriveDataStringify` | JSON serializer; defaults to `JSON.stringify` |
-| `transport` | `DriveTransport` | Sending implementation; defaults to `sender()` |
-| `stages.prepare` | `DriveStagePrepare` | Replace request preparation |
-| `stages.send` | `DriveStageSend` | Replace the send boundary |
-| `stages.receive` | `DriveStageReceive` | Replace response reception |
+| `prepare` | `DrivePrepare` | Prepare the encoded request before sending |
+| `transport` | `DriveTransport` | Sending implementation, defaults to `sender()` |
 
-Instance settings are defaults. A request-level `parser`, `stringifier`, `transport`, or `stages.*` takes
-precedence.
+A request-level `prepare`, `transport`, `parser`, or `stringifier` overrides the corresponding instance setting.
+Supplying the old `stages` option on an instance or request causes a `TypeError`.
 
 ### `use()`
 
@@ -210,13 +209,13 @@ types.
 | `json` | `unknown` | Explicit JSON body channel; mutually exclusive with `body` |
 | `body` | `BodyInit \| null` | Explicit Fetch body channel; mutually exclusive with `json` |
 | `data` | `object` | Automatic channel; see below |
-| `timeout` | `number` | Default prepare merges timeout cancellation into `req.signal` after encoding; milliseconds |
+| `timeout` | `number` | Time in milliseconds, starting after encoding |
 | `middlewares` | `DriveMiddleware<T>[]` | Middleware for this request only |
 | `parser` | `DriveBodyParse<T>` | Per-request response parser |
 | `receiver` | `DriveReceiver<T>` | Per-request stream-progress callback; `request()` only |
 | `stringifier` | `DriveDataStringify` | Per-request JSON serializer |
+| `prepare` | `DrivePrepare` | Per-request preparation callback |
 | `transport` | `DriveTransport` | Per-request sending implementation |
-| `stages` | `{ prepare?; send?; receive? }` | Per-request stage overrides |
 
 ### Data channels
 
@@ -259,8 +258,8 @@ One query source can coexist with one body source. Duplicate sources reject with
 sending; there is no override order. `body: null` means no explicit body and does not conflict with `data`;
 `json: undefined` means the JSON channel is unused.
 
-Encoding is a fixed step that runs after all user middleware and before prepare, exactly once per request. Middleware may
-modify `data`, `query`, `json`, or `req.body` before `next()`; encoding reads the modified values.
+Middleware can modify `data`, `query`, `json`, or `req.body` before calling `next()`. Once all middleware
+has passed the request on, Drive encodes those values once and then calls `prepare`.
 
 ### HTTP methods
 
@@ -278,19 +277,17 @@ casing; normalize in the predicate for case-insensitive matching.
 **Timeouts and manual cancellation** require `AbortController`, `AbortSignal`, and `AbortSignal.any()`.
 The Fetch implementation must honor `signal`.
 
-With default prepare, a finite nonnegative `timeout` starts a timer after encoding and merges its
-cancellation signal into `req.signal`. Negative values, `NaN`, and infinities count as unset; `timeout: 0` still enables it.
-When the caller also supplies `signal`, both cancellation sources apply.
+A finite nonnegative `timeout` starts a timer after encoding and before `prepare`. Drive combines the timeout
+signal with the caller’s `signal` in `req.signal`. A value of `0` still starts the timer. Drive ignores
+negative numbers, `NaN`, and infinities.
 
-This is cooperative cancellation, not a hard deadline forcing Promise rejection. The default transport passes the signal
-to Fetch; custom transports, parsers, middleware, or other asynchronous work that ignores it is not interrupted directly by
-the timer.
+The timer covers `prepare` through completion of `parser`. All `repeat` attempts, effects, and delays share
+the same timer. Encoding, middleware work before and after `next()`, and stream consumption after `request()`
+returns fall outside the timer. Keep the caller’s `AbortController` to cancel a download later.
 
-The timer lasts until the internal send/receive chain finishes. With repeat, unless `effect` replaces
-`req.signal`, all attempts, effects, and delays share one timer without per-attempt resets;
-Fetch and delay observe the signal. Encoding, outer middleware work before and after `next()`, and
-stream consumption after `request()` returns are outside the timed lifecycle. To continue cancellation during downloads, use a caller-owned
-`AbortSignal`.
+Cancellation is cooperative. Fetch and the wait between attempts observe `req.signal`. Pass that signal to
+asynchronous work in custom callbacks so it can stop early. Replacing `req.signal` can prevent subsequent
+operations from receiving cancellation.
 
 Drive prefers to throw the signal's `reason`. When the host provides no abort reason, Drive uses
 `DriveAbortError`, exported from the root entry.
@@ -341,7 +338,7 @@ type DriveFetchedResponse<T> = {
 | `stream` | Caller-consumed stream in receiver mode |
 
 `4xx` and `5xx` do not themselves reject the Promise. Before `request()` returns, network failures, cancellation, encoding
-errors, and exceptions from middleware, stages, parsers, or repeat policies still reject it. After
+errors, and exceptions from middleware, `prepare`, `transport`, `parser`, or retry policies still reject it. After
 `request()` returns `res.stream`, subsequent network, cancellation, or receiver errors are reported by stream reads
 and do not alter the settled request Promise.
 
@@ -360,7 +357,7 @@ type DriveMiddleware<T = unknown> = (
 
 Code before `await next()` handles requests; code afterward handles responses. Each middleware may call `next()` at most once.
 
-When middleware omits `next()`, Drive skips the remaining stages. For `request()` to return a Context,
+When middleware omits `next()`, Drive skips the remaining processing. For `request()` to return a Context,
 the middleware must provide `res.raw`, `res.status`, and `res.headers`. A missing field causes a
 `TypeError`. You can set `res.raw` and then call `context.decode(res.raw)` to populate the metadata.
 
@@ -394,7 +391,7 @@ order, regardless of how their patterns are written. Per-request `middlewares` e
 
 Drive completes all instance matching before executing middleware. All predicates for a request share one snapshot of the newly
 created request, generated when the first predicate runs, so they cannot see later middleware changes to headers, api, or method.
-Matching also precedes encoding, prepare, and automatic method inference.
+Matching also precedes encoding, `prepare`, and automatic method inference.
 
 ## `DriveContext<T>`
 
@@ -522,9 +519,8 @@ parser's stream logic.
 The default parser throws `SyntaxError` on invalid JSON, and Drive does not wrap it. Because
 `4xx`/`5xx` do not reject early, non-JSON bodies such as a gateway's HTML error page also reach this step.
 
-When the parser throws, the send stage has already run `decode()`, so `context.res.status`, `headers`,
-and `type` are readable, and the error propagates outward through the middleware chain. To carry the
-status code in the error, wrap `next()` in a middleware:
+Drive calls `decode()` before `parser`, so middleware can read `context.res.status` and `context.res.headers`
+even when parsing fails. This example attaches the status code to the parse error.
 
 ```ts
 class DriveParseError extends Error {
@@ -549,9 +545,8 @@ drive.use("/**", async (context, next) => {
 
 `context.res.status` is `undefined` when no response has arrived yet (a network failure, or cancellation before the
 response returns). With repeat, the previous response is cleared before resending, so a failed resend also reads
-`undefined`. To change behavior at
-parse time instead (for example, reading every non-`ok` response as text), supply a custom parser or
-`stages.receive`.
+`undefined`. Use a custom `parser` to choose how to read a response based on the status code, for example
+to read every non-`ok` response as text.
 
 ### `DriveBodyParse<T>` and `DriveParser`
 
@@ -627,6 +622,30 @@ For encodings such as `gzip` or `br`, Fetch may deliver decoded bytes while
 fields after the bytes read exceed `Content-Length`, or when the stream ends
 without matching that length.
 
+## prepare
+
+```ts
+interface DrivePrepare {
+  (context: DriveContext): void | Promise<void>;
+}
+```
+
+Use `prepare` to sign the encoded URL, method, headers, and body. Drive has merged the query into `api`
+and set the method and body on `req`. Modify `api` or `req` directly. Drive will not encode the input fields again.
+
+```ts
+const drive = new Drive({
+  prepare: async ({ api, req }) => {
+    const signature = await sign(api, req);
+    req.headers.set("X-Signature", signature);
+  },
+});
+```
+
+Drive waits for `prepare` to finish and then calls `transport` automatically. The callback takes no `next()`.
+If it throws, rejects, or finishes with an aborted `req.signal`, Drive skips sending the request.
+`prepare` runs once per request. To sign each retry separately, put the signing logic in the transport wrapped by `repeat`.
+
 ## transport
 
 A transport "sends the encoded request and returns a Response". It is the extension point for replacing the Fetch
@@ -638,8 +657,8 @@ interface DriveTransport {
 }
 ```
 
-A transport may read or replace `context.api` and `context.req`, but does not write `res`; the default send stage
-writes the returned Response to `res.raw` and calls `context.decode()`.
+A transport can read or replace `context.api` and `context.req`. Drive writes the returned Response to
+`res.raw`, calls `context.decode()` to update response metadata, and then calls `parser` to read the body.
 
 ### `sender()`
 
@@ -678,59 +697,8 @@ const drive = new Drive({
 });
 ```
 
-Nesting order is execution order: in the example above, every retry passes through the CSRF check again and reads the
-token; placing `csrf()` on the outside checks only once.
-
-## stages
-
-Stages are advanced boundary extensions. If middleware, parser, stringifier, or transport can express the requirement, there is no need to replace
-an entire stage.
-
-### `DriveStagePrepare`
-
-```ts
-type DriveStagePrepare = <T>(options: {
-  timeout?: number;
-}) => DriveMiddleware<T>;
-```
-
-Runs after request encoding and merges timeout cancellation into `req.signal` as described above. Replacing it means
-taking over timeouts; Drive still performs encoding.
-
-### `DriveStageSend`
-
-```ts
-type DriveStageSend = <T>(options: {
-  transport: DriveTransport;
-}) => DriveMiddleware<T>;
-```
-
-The default send stage calls the current transport and writes the result into `res`. To replace only the Fetch
-implementation or sending policy, configure `transport` instead of replacing the whole send stage.
-
-Custom send must supply these fields **before** calling `next()`:
-
-- `context.res.raw: Response`;
-- `context.res.status: number`;
-- `context.res.headers: Headers`.
-
-If any is missing, inner receive does not run and the request rejects with `TypeError`. `type` and `charset`
-are not minimum send requirements; the parser can synchronize them from raw. Calling
-`context.decode(response)` writes status, headers, type, and charset, but that Response must still be assigned separately
-to `res.raw`. If custom send intentionally omits `next()`, all three fields must still be written before returning;
-the [middleware short-circuit contract](#function-signature) applies.
-
-### `DriveStageReceive`
-
-```ts
-type DriveStageReceive = <T>(options: {
-  parse: DriveBodyParse<T>;
-  receiver?: DriveReceiver<T>;
-}) => DriveMiddleware<T>;
-```
-
-Passes the obtained Response to the current parser to produce a body or stream. Replacing it means deciding
-whether and when the parser runs.
+With `repeat()` on the outside, each attempt checks the destination. Only protected requests read the token.
+With `csrf()` on the outside, the check runs only before the first attempt.
 
 ## `repeat()`
 
@@ -747,20 +715,20 @@ It decides whether to continue only after the inner transport returns a Response
 Promise bypasses this policy and propagates directly.
 
 ```ts
-interface DriveRepeatPolicy<T = unknown> {
+interface DriveRepeatPolicy {
   eligible?: (
     attempt: number,
-    snapshot: DriveContextSnap<T>,
+    snapshot: DriveContextSnap,
   ) => boolean | Promise<boolean>;
 
   effect?: (
     attempt: number,
-    context: DriveContext<T>,
+    context: DriveContext,
   ) => void | Promise<void>;
 
   delay?: number | ((
     attempt: number,
-    snapshot: DriveContextSnap<T>,
+    snapshot: DriveContextSnap,
   ) => number);
 }
 ```
@@ -783,10 +751,10 @@ after `eligible` or `effect` resolves, even when `eligible` returns `false`.
 Cancellation skips the remaining callbacks and parsing. A running callback
 must observe the signal itself to stop early. The signal can also interrupt the delay.
 Drive tries to cancel unused intermediate bodies, as well as streams that `effect` wrote to `res.stream`. Only the
-final Response reaches receive/parser. After deciding to continue and before waiting for `delay`, repeat clears the
+final Response reaches `parser`. After deciding to continue and before waiting for `delay`, repeat clears the
 `context.res` written in that round, so a cancelled wait or a failed resend leaves no previous response in `context.res`.
 
-Neither prepare nor encoding reruns before each attempt. `effect` should change the actual next-send fields,
+Retries skip encoding and `prepare`. Use `effect` to update the fields for the next attempt,
 `context.api` or `context.req`; modifying `data`, `query`, or `json` does not re-encode automatically. To
 replace a one-shot body, provide a fresh `context.req.body` directly.
 
@@ -814,8 +782,7 @@ Major types exported from the root, grouped by purpose:
 | Responses | `DriveFetchedResponse`, `DriveFetchedContext`, `DriveBodyParse`, `DriveParser`, `DriveReceiver` |
 | Context and middleware | `DriveContextSnap`, `DrivePattern`, `DrivePredicate`, `DriveNext`, `DriveMiddleware`, `DriveMiddlewareEntry` |
 | Configuration | `DriveParams`, `DriveConstructorParams`, `DriveDataStringify` |
-| Sending | `DriveTransport`, `SendFetcher`, `DriveRepeatPolicy` |
-| Stages | `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive` |
+| Sending | `DrivePrepare`, `DriveTransport`, `SendFetcher`, `DriveRepeatPolicy` |
 
 `@momots/drive/types` additionally exports low-level helpers used to compose public types, such as
 `ExtraOptions` and `DriveTarget`. Ordinary callers rarely need to depend on them directly.

@@ -367,21 +367,15 @@ async function runRequests(
   const authOutcomes = new Map<string, AuthOutcome>();
   const responseLog = new Map<string, ResponseLog>();
   const drive = new Drive({
-    stages: {
-      send: () => async (ctx, next) => {
-        // Only the service response is simulated. Request middleware and
-        // response decoding still run through Drive's normal lifecycle.
-        const endpoint = endpoints.find((entry) => entry.path === ctx.path);
-        const authenticated =
-          ctx.req.headers.get('Authorization') === 'Bearer demo-token';
-        const status = endpoint?.private && !authenticated ? 401 : 200;
-        ctx.res.raw = Response.json(
-          { message: status === 200 ? 'OK' : t('需要登录') },
-          { status },
-        );
-        ctx.decode(ctx.res.raw);
-        await next();
-      },
+    transport: async ({ path, req }) => {
+      const endpoint = endpoints.find((entry) => entry.path === path);
+      const authenticated =
+        req.headers.get('Authorization') === 'Bearer demo-token';
+      const status = endpoint?.private && !authenticated ? 401 : 200;
+      return Response.json(
+        { message: status === 200 ? 'OK' : t('需要登录') },
+        { status },
+      );
     },
   })
     .use('/account/**', async (ctx, next) => {

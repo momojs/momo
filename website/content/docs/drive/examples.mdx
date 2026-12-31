@@ -106,7 +106,7 @@ Drive does not make this decision itself. If error semantics differ between endp
 
 ## Timeout and manual cancellation
 
-`timeout` adds timeout cancellation to default Fetch; the caller's signal retains application-controlled cancellation:
+With `timeout` set, the caller can still cancel the request early using its own `AbortController`.
 
 ```ts
 const controller = new AbortController();
@@ -124,9 +124,9 @@ cancelButton.addEventListener("click", () => {
 const report = await request;
 ```
 
-Default prepare combines timeout cancellation into `req.signal` after encoding. Cancellation is cooperative: custom extensions
-must observe the signal themselves. It excludes encoding, work in outer middleware, and stream consumption after return. Once the stream reaches the
-caller, continue using your own signal to manage its download lifecycle.
+After encoding, Drive combines the timeout signal with the caller’s `signal`. The timer covers `prepare`
+through completion of `parser`. Custom asynchronous work should observe `req.signal`. After `request()`
+returns, the caller can still cancel the download through its own signal.
 
 ## Download large files with progress
 

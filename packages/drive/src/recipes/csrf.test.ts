@@ -437,29 +437,28 @@ describe('CSRF transport recipe', () => {
     expect(destination.calls).toHaveLength(0);
   });
 
-  test('resolves the method even with a custom prepare', async () => {
+  test('uses the method set by prepare after encoding', async () => {
     const fixture = respond();
     await client(fixture).request({
       api: fixture.url,
-      json: {},
-      stages: { prepare: () => async (_context, next) => next() },
+      prepare: ({ req }) => {
+        expect(req.method).toBe('GET');
+        req.method = 'POST';
+      },
     });
 
     expect(fixture.calls[0]?.method).toBe('POST');
     expect(fixture.calls[0]?.headers.get('X-CSRF-Token')).toBe('current-token');
   });
 
-  test('rejects a request whose method was removed before sending', async () => {
+  test('rejects a request whose method was removed by prepare', async () => {
     const fixture = respond();
     await expect(
       client(fixture).request({
         api: fixture.url,
         json: {},
-        stages: {
-          prepare: () => async (context, next) => {
-            delete context.req.method;
-            await next();
-          },
+        prepare: ({ req }) => {
+          delete req.method;
         },
       }),
     ).rejects.toThrow('CSRF transport requires a resolved request method');
@@ -547,7 +546,7 @@ describe('CSRF transport recipe', () => {
     expect(fixture.calls).toHaveLength(0);
   });
 
-  test('forwards the prepare timeout signal to cooperative async token work', async () => {
+  test('forwards the request timeout signal to cooperative async token work', async () => {
     const fixture = respond();
     const drive = client(fixture, {
       token: ({ signal }) =>

@@ -23,6 +23,7 @@ import {
   parser,
   repeat,
   sender,
+  type DrivePrepare,
   type DriveTransport,
   type SendFetcher,
 } from "@momots/drive";
@@ -91,13 +92,11 @@ const compact = new Drive([
 | `stamp` | `() => string` | 可选；配置后生成 `req.id`，默认不生成 |
 | `parser` | `DriveParser` | 响应解析函数，默认 `parser` |
 | `stringifier` | `DriveDataStringify` | JSON 序列化函数，默认 `JSON.stringify` |
+| `prepare` | `DrivePrepare` | 在编码后、发送前准备请求 |
 | `transport` | `DriveTransport` | 发送实现，默认 `sender()` |
-| `stages.prepare` | `DriveStagePrepare` | 替换请求准备边界 |
-| `stages.send` | `DriveStageSend` | 替换发送边界 |
-| `stages.receive` | `DriveStageReceive` | 替换响应接收边界 |
 
-实例配置是默认值。单次请求中提供同名 `parser`、`stringifier`、`transport` 或
-`stages.*` 时，单次配置优先。
+单次请求的 `prepare`、`transport`、`parser` 和 `stringifier` 分别覆盖实例的同名配置。
+在实例或请求中传入旧版 `stages` 选项会触发 `TypeError`。
 
 ### `use()`
 
@@ -210,13 +209,13 @@ type DriveOpts<T> = DriveInit<T> & {
 | `json` | `unknown` | 显式 JSON body 通道；与 `body` 互斥 |
 | `body` | `BodyInit \| null` | 显式 Fetch body 通道；与 `json` 互斥 |
 | `data` | `object` | 自动通道，见下节 |
-| `timeout` | `number` | 默认 prepare 在编码后向 `req.signal` 合并超时取消，单位毫秒 |
+| `timeout` | `number` | 编码后开始计时，单位为毫秒 |
 | `middlewares` | `DriveMiddleware<T>[]` | 仅对本次请求生效 |
 | `parser` | `DriveBodyParse<T>` | 单次响应解析函数 |
 | `receiver` | `DriveReceiver<T>` | 单次流进度回调；仅 `request()` |
 | `stringifier` | `DriveDataStringify` | 单次 JSON 序列化函数 |
+| `prepare` | `DrivePrepare` | 单次请求的准备回调 |
 | `transport` | `DriveTransport` | 单次发送实现 |
-| `stages` | `{ prepare?; send?; receive? }` | 单次阶段覆盖 |
 
 ### 数据通道
 
@@ -259,8 +258,8 @@ class 等其他对象会在发送前以 `TypeError` 拒绝，不会被静默丢�
 拒绝，不存在覆盖顺序。`body: null` 表示没有显式请求体，因此不会与 `data` 冲突；
 `json: undefined` 表示不使用 JSON 通道。
 
-编码是固定步骤，位于全部用户中间件之后、prepare 之前，每个请求只执行一次。中间件可以
-在 `next()` 之前修改 `data`、`query`、`json` 或 `req.body`，编码会读取修改后的值。
+中间件可以在调用 `next()` 前修改 `data`、`query`、`json` 或 `req.body`。全部中间件
+放行后，Drive 读取这些值并编码一次，再执行 `prepare`。
 
 ### HTTP 方法
 
@@ -278,19 +277,16 @@ class 等其他对象会在发送前以 `TypeError` 拒绝，不会被静默丢�
 **超时与主动取消**要求运行时提供 `AbortController`、`AbortSignal` 和 `AbortSignal.any()`，
 且 Fetch 实现必须支持 `signal`。
 
-使用默认 prepare 时，有限且非负的 `timeout` 会在编码完成后启动计时器，并把对应的
-取消信号合并到 `req.signal`；负数、`NaN` 与无穷值视为未设置，`timeout: 0` 仍会启用。
-调用方同时提供 `signal` 时，两种取消来源共同生效。
+设置有限且非负的 `timeout` 时，Drive 在编码完成后、调用 `prepare` 前启动计时器，
+将超时信号与调用方的 `signal` 合并到 `req.signal`。`timeout: 0` 仍会启用计时器，
+负数、`NaN` 与无穷值视为未设置。
 
-这是协作式取消，不是强制使 Promise 在指定时刻拒绝的硬截止。默认 transport 会把
-signal 交给 Fetch；自定义 transport、parser、middleware 或其他异步工作若不观察
-signal，就不会被计时器直接中断。
+计时范围从 `prepare` 到 `parser` 结束。`repeat` 的所有尝试、`effect` 和 `delay` 共用
+同一个计时器。编码、中间件在 `next()` 前后的工作和 `request()` 返回后的流消费均不计时。
+下载期间需要取消时，请保留调用方的 `AbortController`。
 
-计时器持续到内部 send 与 receive 链结束。使用 repeat 时，只要 `effect` 没有替换
-`req.signal`，所有 attempt、effect 和 delay 就共用同一个计时器，不会逐轮重置；其中
-Fetch 与 delay 会观察 signal。编码、外层用户中间件在 `next()` 前后的工作，以及
-`request()` 返回后的流消费都不在计时生命周期内。需要在下载期间继续取消，应使用调用方
-持有的 `AbortSignal`。
+取消依赖异步操作配合。默认 Fetch 和 `repeat` 的等待会观察 `req.signal`。
+自定义回调也应将它传给异步操作，以便提前退出。替换 `req.signal` 会影响后续取消。
 
 Drive 优先抛出 signal 上的 `reason`。宿主没有提供取消原因时，使用根入口导出的
 `DriveAbortError`。
@@ -341,7 +337,7 @@ type DriveFetchedResponse<T> = {
 | `stream` | receiver 模式下由调用方消费的流 |
 
 `4xx` 和 `5xx` 本身不会使 Promise 拒绝。在 `request()` 返回前，网络失败、取消、编码
-错误，以及中间件、阶段、parser 或 repeat 策略抛出的异常仍会使 Promise 拒绝。若
+错误，以及中间件、`prepare`、`transport`、`parser` 或重试策略抛出的异常仍会使 Promise 拒绝。若
 `request()` 已返回 `res.stream`，之后的网络、取消或 receiver 错误由该 stream 的读取
 操作报告，不会改变已经完成的请求 Promise。
 
@@ -360,7 +356,7 @@ type DriveMiddleware<T = unknown> = (
 
 `await next()` 之前是请求侧，之后是响应侧。每个中间件最多调用一次 `next()`。
 
-中间件省略 `next()` 时，Drive 会跳过后续阶段。要让 `request()` 正常返回 Context，
+中间件省略 `next()` 时，Drive 会跳过后续处理。要让 `request()` 正常返回 Context，
 中间件必须提供 `res.raw`、`res.status` 和 `res.headers`。缺少任一字段时，Drive 会抛出
 `TypeError`。可以先设置 `res.raw`，再调用 `context.decode(res.raw)` 填写响应元数据。
 
@@ -393,7 +389,7 @@ type DrivePredicate = (snapshot: DriveContextSnap) => boolean;
 
 Drive 会先完成全部实例级匹配，再开始执行中间件。同一请求的所有谓词共享一份请求刚
 创建时的快照，只在第一个谓词执行时生成，因此看不到其他中间件稍后对 header、api 或
-method 的修改。匹配也早于编码、prepare 和自动方法推断。
+method 的修改。匹配也早于编码、`prepare` 和自动方法推断。
 
 ## `DriveContext<T>`
 
@@ -518,8 +514,8 @@ declare function parser<T>(
 默认 parser 遇到非法 JSON 时直接抛出 `SyntaxError`，Drive 不包装该错误。由于
 `4xx`/`5xx` 不会提前拒绝，网关返回的 HTML 错误页等非 JSON 正文也会走到这一步。
 
-parser 抛错时 send 阶段已经执行 `decode()`，`context.res.status`、`headers` 与 `type`
-均已可读，异常会沿中间件链向外传播。需要在错误中携带状态码时，用中间件包裹 `next()`：
+Drive 在调用 `parser` 前已执行 `decode()`。即使解析失败，中间件也能在捕获异常时
+读取 `context.res.status` 和 `context.res.headers`。下面的示例将状态码附在解析错误上。
 
 ```ts
 class DriveParseError extends Error {
@@ -543,8 +539,8 @@ drive.use("/**", async (context, next) => {
 ```
 
 尚未取得响应时（网络失败，或在响应返回前取消）`context.res.status` 为 `undefined`；
-使用 repeat 时，重发前会清空上一轮的响应，重发失败同样读到 `undefined`。需要在解析阶段直接改变行为
-（例如非 `ok` 响应一律按文本读取）时，提供自定义 parser 或 `stages.receive`。
+使用 `repeat` 时，重发前会清空上一轮的响应，重发失败同样读到 `undefined`。
+若要按状态码选择读取方式，例如对非 `ok` 响应一律读取文本，请提供自定义 `parser`。
 
 ### `DriveBodyParse<T>` 与 `DriveParser`
 
@@ -618,6 +614,30 @@ interface DriveReceiver<T> {
 若实际读取字节数已经超过 `Content-Length`，或流结束时仍不等于该长度，后续事件也会省略
 `total` 和 `percentage`。
 
+## prepare
+
+```ts
+interface DrivePrepare {
+  (context: DriveContext): void | Promise<void>;
+}
+```
+
+`prepare` 适合根据编码后的 URL、方法、请求头和正文生成签名。此时查询参数已合入 `api`，
+请求方法和正文已写入 `req`。请直接修改 `api` 或 `req`，Drive 不会再次编码输入字段。
+
+```ts
+const drive = new Drive({
+  prepare: async ({ api, req }) => {
+    const signature = await sign(api, req);
+    req.headers.set("X-Signature", signature);
+  },
+});
+```
+
+Drive 等待 `prepare` 完成后自动调用 `transport`，无需调用 `next()`。如果回调抛错、
+返回的 Promise 被拒绝，或回调完成时 `req.signal` 已取消，Drive 会停止发送。
+每个请求只执行一次 `prepare`。若每次重试都需要重新签名，请把签名逻辑放在 `repeat` 的内层 transport 中。
+
 ## transport
 
 transport 负责"把已编码的请求发出去并拿回 Response"，是替换 Fetch 实现、重试与附加
@@ -629,8 +649,8 @@ interface DriveTransport {
 }
 ```
 
-transport 可以读取或替换 `context.api` 与 `context.req`，但不负责写入 `res`；默认 send
-阶段会把返回的 Response 写入 `res.raw` 并调用 `context.decode()`。
+`transport` 可以读取或替换 `context.api` 与 `context.req`。Drive 将返回的 Response
+写入 `res.raw`，调用 `context.decode()` 更新响应元数据，再调用 `parser` 解析正文。
 
 ### `sender()`
 
@@ -670,59 +690,8 @@ const drive = new Drive({
 });
 ```
 
-嵌套顺序即执行顺序：上例中每次重试都会重新经过 CSRF 校验并读取 token；把 `csrf()`
-放在外层则只校验一次。
-
-## stages
-
-阶段是高级边界扩展。若中间件、parser、stringifier、transport 已能表达需求，不必替换
-整个阶段。
-
-### `DriveStagePrepare`
-
-```ts
-type DriveStagePrepare = <T>(options: {
-  timeout?: number;
-}) => DriveMiddleware<T>;
-```
-
-在请求编码之后执行，按上述规则向 `req.signal` 合并 timeout 取消。替换它意味着调用方
-接管 timeout；编码仍由 Drive 完成。
-
-### `DriveStageSend`
-
-```ts
-type DriveStageSend = <T>(options: {
-  transport: DriveTransport;
-}) => DriveMiddleware<T>;
-```
-
-默认 send 阶段调用当前 transport，并把结果写入 `res`。只替换 Fetch 实现或发送策略时，
-应配置 `transport`，而不是替换整个 send 阶段。
-
-自定义 send 必须在调用 `next()` **之前**提供：
-
-- `context.res.raw: Response`；
-- `context.res.status: number`；
-- `context.res.headers: Headers`。
-
-缺少任一字段，内层 receive 不会执行，请求以 `TypeError` 拒绝。`type` 与 `charset`
-不是 send 的最小必填项；可由 parser 根据 raw 同步。调用
-`context.decode(response)` 可以写入 status、headers、type 与 charset，但仍须单独把
-该 Response 赋给 `res.raw`。若自定义 send 有意不调用 `next()`，返回前同样必须写齐
-三项；此时适用[中间件短路契约](#函数签名)。
-
-### `DriveStageReceive`
-
-```ts
-type DriveStageReceive = <T>(options: {
-  parse: DriveBodyParse<T>;
-  receiver?: DriveReceiver<T>;
-}) => DriveMiddleware<T>;
-```
-
-负责把已取得的 Response 交给当前 parser，并形成 body 或 stream。替换它意味着调用方
-决定是否以及何时调用 parser。
+上例中，`repeat()` 在外层，每轮都会校验目标，只有受保护的请求才会读取 token。
+把 `csrf()` 放在外层时，只在首次发送前校验一次。
 
 ## `repeat()`
 
@@ -739,20 +708,20 @@ repeat 是一个 transport 装饰器，按策略重复调用内层 `transport`�
 传播。
 
 ```ts
-interface DriveRepeatPolicy<T = unknown> {
+interface DriveRepeatPolicy {
   eligible?: (
     attempt: number,
-    snapshot: DriveContextSnap<T>,
+    snapshot: DriveContextSnap,
   ) => boolean | Promise<boolean>;
 
   effect?: (
     attempt: number,
-    context: DriveContext<T>,
+    context: DriveContext,
   ) => void | Promise<void>;
 
   delay?: number | ((
     attempt: number,
-    snapshot: DriveContextSnap<T>,
+    snapshot: DriveContextSnap,
   ) => number);
 }
 ```
@@ -773,11 +742,11 @@ interface DriveRepeatPolicy<T = unknown> {
 在 `eligible` 或 `effect` 正常返回后再次检查，即使 `eligible` 返回 `false` 也一样。
 若已取消，Drive 会跳过后续回调与解析。正在执行的回调若要提前退出，需自行观察信号。
 信号也可以中断 `delay` 等待。Drive 会尽力取消未消费的中间响应体，以及 `effect` 写入
-`res.stream` 的流，只有最终 Response 会进入 receive/parser。决定继续后、等待 `delay`
+`res.stream` 的流，只有最终 Response 会交给 `parser`。决定继续后、等待 `delay`
 之前，repeat 会清空本轮写入的 `context.res`；之后的等待被取消或重发失败时，
 `context.res` 中不会残留上一轮的响应。
 
-prepare 和编码不会在每轮 repeat 前重新执行。`effect` 应修改下一轮实际使用的
+重试时不会重新编码或调用 `prepare`。`effect` 应修改下一轮实际使用的
 `context.api` 或 `context.req`；修改 `data`、`query`、`json` 不会自动重新编码。需要
 替换一次性 body 时，应直接提供新的 `context.req.body`。
 
@@ -803,8 +772,7 @@ prepare 和编码不会在每轮 repeat 前重新执行。`effect` 应修改下�
 | 响应 | `DriveFetchedResponse`, `DriveFetchedContext`, `DriveBodyParse`, `DriveParser`, `DriveReceiver` |
 | Context 与中间件 | `DriveContextSnap`, `DrivePattern`, `DrivePredicate`, `DriveNext`, `DriveMiddleware`, `DriveMiddlewareEntry` |
 | 配置 | `DriveParams`, `DriveConstructorParams`, `DriveDataStringify` |
-| 发送 | `DriveTransport`, `SendFetcher`, `DriveRepeatPolicy` |
-| 阶段 | `DriveStagePrepare`, `DriveStageSend`, `DriveStageReceive` |
+| 发送 | `DrivePrepare`, `DriveTransport`, `SendFetcher`, `DriveRepeatPolicy` |
 
 `@momots/drive/types` 还导出组合这些公共类型时使用的低层辅助类型，例如
 `ExtraOptions` 与 `DriveTarget`。普通调用方通常不需要直接依赖它们。
